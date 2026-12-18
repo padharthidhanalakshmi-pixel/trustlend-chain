@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const PROTECTED = [
   "/dashboard",
+  "/digilocker",
   "/loans",
   "/identity",
   "/model",

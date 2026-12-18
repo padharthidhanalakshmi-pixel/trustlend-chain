@@ -1,6 +1,4 @@
-import { after } from "next/server";
 import { fail, handler, ok } from "@/server/http";
-import { emailLockerId } from "@/server/locker";
 import { checkOtp } from "@/server/otp";
 import { createClient } from "@/server/supabase";
 
@@ -28,8 +26,5 @@ export const POST = handler(async (req: Request) => {
         : error.message,
     );
   if (!data.session) return fail("Account created, but sign-in failed. Please log in.");
-  // DigiLocker (demo) issues the new customer's sample ID and emails it as a PDF for KYC
-  const userId = data.user?.id;
-  if (userId) after(() => emailLockerId(userId, String(name ?? "")).catch(e => console.error("locker", e)));
   return ok({ userId: data.user?.id });
 });

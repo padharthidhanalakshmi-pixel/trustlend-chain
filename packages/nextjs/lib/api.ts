@@ -189,6 +189,15 @@ export type PhoneIntent = {
 };
 
 export type LockerCheck = { label: string; ok: boolean; detail: string };
+export type LockerRecord = {
+  doc_number: string;
+  full_name: string;
+  dob: string;
+  city: string;
+  phone: string;
+  finance: FinanceProfile;
+  bureau_row: number;
+};
 
 export const customer = {
   overview: () => request<CustomerOverview>("/api/overview"),
@@ -203,14 +212,17 @@ export const customer = {
         body: fd,
       }),
     locker: () =>
-      request<
-        | { issued: false }
-        | { issued: true; doc_number: string; full_name: string; issued_at: string; emailed_at: string | null }
-      >("/api/kyc/locker"),
-    emailLocker: () =>
-      request<{ sent: boolean; email: string; doc_number: string; full_name: string }>("/api/kyc/locker", {
-        method: "POST",
-      }),
+      request<{ fetched: boolean; consented: boolean; emailed_at: string | null; record: LockerRecord | null }>(
+        "/api/kyc/locker",
+      ),
+    fetchDetails: (input: { doc_number: string; full_name: string; dob: string; city: string }) =>
+      request<{ ok: true; checks: LockerCheck[]; record: LockerRecord; emailed: boolean; email: string }>(
+        "/api/kyc/locker/fetch",
+        json("POST", input),
+      ),
+    emailLocker: () => request<{ sent: boolean; email: string }>("/api/kyc/locker", { method: "POST" }),
+    checkCard: (fd: FormData) =>
+      request<{ ok: boolean; checks: LockerCheck[] }>("/api/kyc/locker/check", { method: "POST", body: fd }),
   },
   pay: (input: {
     kind: "emi" | "prepay" | "topup";

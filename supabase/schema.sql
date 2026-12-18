@@ -256,3 +256,13 @@ create table if not exists public.locker_ids (
   emailed_at timestamptz
 );
 alter table public.locker_ids enable row level security;
+
+-- DigiLocker (demo) records also carry the synthetic "credit bureau" profile linked to the demo ID:
+-- KYC fills name, mobile, city and finances from here and the customer cannot edit them.
+alter table public.locker_ids add column if not exists phone text;
+alter table public.locker_ids add column if not exists city text;
+alter table public.locker_ids add column if not exists finance jsonb;
+-- KYC flow: the customer must fetch their record (ID + name + DOB + city as on the card) and, for the
+-- DigiLocker path, grant consent on the DigiLocker (demo) page.
+alter table public.locker_ids add column if not exists fetched_at timestamptz;
+alter table public.locker_ids add column if not exists consented_at timestamptz;

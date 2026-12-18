@@ -4,7 +4,7 @@ import { mailUser } from "./email";
 import { HttpError } from "./http";
 import { anchorCredential, ensureParty, issueCredential } from "./identity";
 import { logCall } from "./ledger";
-import { type LockerCheck, compareWithLocker } from "./locker";
+import { type LockerCheck, compareWithLocker, issuedCard, lockerRecord } from "./locker";
 import { pushNotice, pushToRole } from "./notifications";
 import { pinFile } from "./pinata";
 import { createAdminClient } from "./supabaseAdmin";
@@ -55,60 +55,68 @@ export async function submitKyc(profile: Profile, form: FormData) {
   if (profile.role !== "borrower") throw new HttpError(403, "Only customers complete KYC.");
   if (profile.kyc_status === "verified") throw new HttpError(409, "Your KYC is already verified.");
 
-  const fullName = String(form.get("full_name") ?? "").trim();
-  const phone = String(form.get("phone") ?? "").replace(/\D/g, "");
-  const city = String(form.get("city") ?? "").trim();
-  let idNumber = String(form.get("id_number") ?? "")
-    .toUpperCase()
-    .replace(/\s/g, "");
+  // Identity and finances come from the customer's DigiLocker (demo) record and its linked synthetic credit-bureau
+  // profile (fetched and matched in step 1), never from what the browser sends now.
+  const rec = await lockerRecord(profile.id);
+  const fullName = rec.full_name;
+  const phone = rec.phone;
+  const city = rec.city;
+  const idNumber = rec.doc_number;
+  const finance: FinanceProfile = parseFinance(rec.finance as unknown as Record<string, unknown>);
   const pin = String(form.get("pin") ?? "");
   const method = form.get("method") === "digilocker" ? "digilocker" : "manual";
-  if (fullName.length < 3) throw new HttpError(400, "Enter your full name.");
-  if (!/^\d{10}$/.test(phone)) throw new HttpError(400, "Enter a 10-digit mobile number (sample).");
-  if (city.length < 2) throw new HttpError(400, "Enter your city.");
+  if (!/^\d{4}$/.test(pin)) throw new HttpError(400, "Set a 4-digit payment PIN.");
+  if (!DEMO_ID.test(idNumber) || REAL_LOOKING.some(r => r.test(idNumber)))
+    throw new HttpError(400, "Demo ID must be DEMO followed by 8 digits.");
 
-  // DigiLocker (demo): the uploaded PDF must be byte-identical to the issuer's copy, and the name must match.
-  let checks: LockerCheck[] | undefined;
+  const checks: LockerCheck[] = [
+    { label: "Demo ID linked to you", ok: true, detail: `${idNumber} · claimed by this account only.` },
+    { label: "Details fetched & locked", ok: true, detail: "Name, date of birth, city and bureau record are sealed." },
+  ];
+  let card: File;
   if (method === "digilocker") {
+    // the card comes straight from the issuer after the customer allowed access on the DigiLocker (demo) page
+    const fresh = rec.consented_at && Date.now() - new Date(rec.consented_at).getTime() < 30 * 60 * 1000;
+    if (!fresh) throw new HttpError(409, "Allow access on the DigiLocker (demo) page first.");
+    const issued = issuedCard(rec);
+    card = new File([new Uint8Array(issued.bytes)], issued.name, { type: "application/pdf" });
+    checks.push({ label: "DigiLocker consent", ok: true, detail: "You allowed TrustLend to read your ID card." });
+    checks.push({
+      label: "Card received from issuer",
+      ok: true,
+      detail: "Sent directly by DigiLocker (demo), so it cannot be swapped.",
+    });
+  } else {
     const upload = form.get("document");
-    if (!(upload instanceof File) || upload.size === 0)
-      throw new HttpError(400, "Upload the PDF we emailed you from DigiLocker (demo).");
+    if (!(upload instanceof File) || upload.size === 0) throw new HttpError(400, "Upload your ID card PDF.");
     if (upload.size > 5 * 1024 * 1024) throw new HttpError(400, "Document must be under 5 MB.");
-    const result = await compareWithLocker(profile.id, new Uint8Array(await upload.arrayBuffer()), fullName);
-    checks = result.checks;
+    const result = await compareWithLocker(profile.id, new Uint8Array(await upload.arrayBuffer()));
+    checks.push(...result.checks);
     if (!result.ok) {
       await logCall({
         actor_id: profile.id,
-        action: "kycDigilockerMismatch",
-        args: { failed: checks.filter(c => !c.ok).map(c => c.label) },
+        action: "kycDocumentMismatch",
+        args: { failed: result.checks.filter(c => !c.ok).map(c => c.label) },
         status: "reverted",
       });
       return { status: "mismatch" as const, checks };
     }
-    idNumber = result.row.doc_number;
+    card = upload;
   }
-  if (REAL_LOOKING.some(r => r.test(idNumber)))
-    throw new HttpError(400, "That looks like a real Aadhaar/PAN. Use a synthetic demo ID such as DEMO12345678.");
-  if (!DEMO_ID.test(idNumber)) throw new HttpError(400, "Demo ID must be DEMO followed by 8 digits.");
-  if (!/^\d{4}$/.test(pin)) throw new HttpError(400, "Set a 4-digit payment PIN.");
-
-  let finance: FinanceProfile;
-  try {
-    finance = parseFinance(JSON.parse(String(form.get("finance") ?? "{}")));
-  } catch (e) {
-    if (e instanceof HttpError) throw e;
-    throw new HttpError(400, "Financial details are missing.");
-  }
+  checks.push({
+    label: "Credit-bureau record",
+    ok: true,
+    detail: "Income and repayment history locked from the bureau.",
+  });
 
   let doc: KycRecord["doc"];
-  const file = form.get("document");
-  if (file instanceof File && file.size > 0) {
-    if (file.size > 5 * 1024 * 1024) throw new HttpError(400, "Document must be under 5 MB.");
-    const buf = Buffer.from(await file.arrayBuffer());
+  {
+    const buf = Buffer.from(await card.arrayBuffer());
     const sha256 = createHash("sha256").update(buf).digest("hex");
-    const pinned = await pinFile(file, { kind: "kyc-document", party: profile.id });
-    doc = { cid: pinned.cid, sha256, name: file.name, size: pinned.size };
-  } else throw new HttpError(400, "Upload a sample ID document (image or PDF).");
+    const pinned = await pinFile(card, { kind: "kyc-document", party: profile.id });
+    doc = { cid: pinned.cid, sha256, name: card.name, size: pinned.size };
+    checks.push({ label: "Stored on IPFS", ok: true, detail: `CID ${pinned.cid.slice(0, 18)}…` });
+  }
 
   // One person, one account: the same demo ID or mobile cannot verify a second account.
   const idHash = createHmac("sha256", secret()).update(`kyc-id:${idNumber}`).digest("base64url");
@@ -163,7 +171,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
       cid: doc!.cid,
       sha256: doc!.sha256,
       size: doc!.size,
-      mime: (file as File).type || "application/octet-stream",
+      mime: card.type || "application/pdf",
     });
   if (method === "digilocker") {
     const approved = await reviewKyc(
@@ -193,7 +201,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
     body: `${fullName} submitted identity documents.`,
     href: "/admin/kyc",
   });
-  return { status: "pending" as const };
+  return { status: "pending" as const, checks };
 }
 
 export function checkPin(profile: Profile, pin: unknown) {
