@@ -159,13 +159,19 @@ export default function IdentityView() {
                 >
                   <Download className="size-3.5" /> Download
                 </a>
-                <Link
-                  className="btn-line !py-1.5 text-xs"
-                  href="/verify"
-                  onClick={() => sessionStorage.setItem("trustlend:credential", json)}
-                >
-                  <ShieldCheck className="size-3.5" /> Verify it publicly
-                </Link>
+                {profile.credential_tx ? (
+                  <Link
+                    className="btn-line !py-1.5 text-xs"
+                    href="/verify"
+                    onClick={() => sessionStorage.setItem("trustlend:credential", json)}
+                  >
+                    <ShieldCheck className="size-3.5" /> Verify it publicly
+                  </Link>
+                ) : (
+                  <span className="btn-line pointer-events-none !py-1.5 text-xs opacity-60">
+                    <Loader2 className="size-3.5 animate-spin" /> Verify — waiting for on-chain anchor
+                  </span>
+                )}
                 {data.credentialTxUrl && (
                   <a className="btn-line !py-1.5 text-xs" href={data.credentialTxUrl} target="_blank" rel="noreferrer">
                     <ExternalLink className="size-3.5" /> Anchor tx

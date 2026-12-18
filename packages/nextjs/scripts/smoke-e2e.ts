@@ -60,6 +60,12 @@ async function main() {
 
   step("Identity: issue and verify the borrower's credential");
   const { credential } = await borrower<{ credential: unknown }>("/api/identity", { method: "POST" });
+  // The hash is anchored in the background; the Identity page waits for it the same way.
+  for (let i = 0; i < 30; i++) {
+    const { profile } = await borrower<{ profile: { credential_tx: string | null } }>("/api/identity");
+    if (profile.credential_tx) break;
+    await new Promise(r => setTimeout(r, 3000));
+  }
   const vc = await borrower<{ ok: boolean }>("/api/credential/verify", { body: { credential } });
   ok(`credential issued, verifies: ${vc.ok}`);
   const forged = JSON.parse(JSON.stringify(credential));
