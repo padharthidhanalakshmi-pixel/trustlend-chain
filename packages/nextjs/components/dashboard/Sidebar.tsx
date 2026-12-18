@@ -21,6 +21,7 @@ import {
   Package,
   ReceiptText,
   ShieldCheck,
+  Skull,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
@@ -61,6 +62,7 @@ function navFor(role: Role): { title: string; items: Item[] }[] {
     { href: "/calculator", label: "Loan calculator", icon: Calculator },
     { href: "/model", label: "AI risk model", icon: BrainCircuit },
     ...(role === "auditor" || role === "admin" ? [{ href: "/audit", label: "Audit & verify", icon: ShieldCheck }] : []),
+    ...(role === "lender" ? [{ href: "/admin/attack", label: "Attack simulation", icon: Skull }] : []),
   ];
   const admin: Item[] =
     role === "admin"
@@ -70,6 +72,7 @@ function navFor(role: Role): { title: string; items: Item[] }[] {
           { href: "/admin/users", label: "Users & roles", icon: Users },
           { href: "/admin/products", label: "Loan products", icon: Package },
           { href: "/admin/activity", label: "System activity", icon: Activity },
+          { href: "/admin/attack", label: "Attack simulation", icon: Skull },
         ]
       : role === "auditor"
         ? [{ href: "/admin/activity", label: "System activity", icon: Activity }]

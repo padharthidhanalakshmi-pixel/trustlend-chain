@@ -266,3 +266,8 @@ alter table public.locker_ids add column if not exists finance jsonb;
 -- DigiLocker path, grant consent on the DigiLocker (demo) page.
 alter table public.locker_ids add column if not exists fetched_at timestamptz;
 alter table public.locker_ids add column if not exists consented_at timestamptz;
+
+-- Attack simulation (admin only): when an admin plays an insider who deletes a document record and uploads their
+-- own file, the original is kept here so it can be restored. The blockchain copy is never touched.
+alter table public.documents add column if not exists tamper_backup jsonb;
+alter table public.documents add column if not exists tampered_at timestamptz;
