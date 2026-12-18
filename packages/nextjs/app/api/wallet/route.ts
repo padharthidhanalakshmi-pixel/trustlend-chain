@@ -4,7 +4,7 @@ import { ensureParty } from "@/server/identity";
 import { logCall } from "@/server/ledger";
 import { requireRole } from "@/server/roles";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 const TOP_UP = 10_000;
 
 // On-chain demo-credit balance for the signed-in user.

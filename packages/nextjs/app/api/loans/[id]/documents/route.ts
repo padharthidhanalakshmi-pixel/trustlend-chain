@@ -2,7 +2,7 @@ import { fail, handler, ok } from "@/server/http";
 import { addDocument } from "@/server/loans";
 import { requireRole } from "@/server/roles";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 type Ctx = { params: Promise<{ id: string }> };
 
 // Supporting document → IPFS (Pinata) → CID + SHA-256 saved → hash-linked ledger event.

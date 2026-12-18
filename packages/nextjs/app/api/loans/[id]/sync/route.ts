@@ -3,7 +3,7 @@ import { listEvents, retryFailed, syncLoan } from "@/server/ledger";
 import { loadForUser } from "@/server/loans";
 import { requireRole } from "@/server/roles";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 type Ctx = { params: Promise<{ id: string }> };
 
 // Anchors any pending ledger events on-chain (also runs automatically after each action).

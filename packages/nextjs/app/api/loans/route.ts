@@ -2,7 +2,7 @@ import { handler, ok } from "@/server/http";
 import { applyForLoan, listLoans } from "@/server/loans";
 import { requireRole } from "@/server/roles";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const GET = handler(async () => {
   const { profile } = await requireRole();
