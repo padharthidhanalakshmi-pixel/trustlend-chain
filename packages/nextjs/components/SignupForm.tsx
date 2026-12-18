@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import GoogleButton, { OrDivider } from "@/components/GoogleButton";
 import OtpInput from "@/components/OtpInput";
 import { api } from "@/lib/api";
-import { ArrowLeft, Eye, EyeOff, Landmark, Loader2, MailCheck, UserRound } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 
 type Step = "details" | "verify";
 
@@ -14,7 +14,6 @@ export default function SignupForm() {
   const router = useRouter();
   const next = useSearchParams().get("next") || "/dashboard";
   const [step, setStep] = useState<Step>("details");
-  const [role, setRole] = useState<"borrower" | "lender">("borrower");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,7 +52,7 @@ export default function SignupForm() {
     setLoading(true);
     setError(null);
     try {
-      await api.auth.signupVerify({ name, email, password, code: value, role });
+      await api.auth.signupVerify({ name, email, password, code: value });
       router.push(next);
       router.refresh();
     } catch (e) {
@@ -132,7 +131,9 @@ export default function SignupForm() {
   return (
     <div className="w-full max-w-sm animate-fade-up">
       <h1 className="text-3xl font-extrabold tracking-tight text-navy">Create your account</h1>
-      <p className="mt-2 text-ink/55">Join as a borrower or a lender. Demo identities only — no real documents.</p>
+      <p className="mt-2 text-ink/55">
+        Open your TrustLend account in a minute. Lender and staff access is granted by an admin. Demo identities only.
+      </p>
 
       <div className="mt-8">
         <GoogleButton next={next} label="Sign up with Google" />
@@ -146,27 +147,6 @@ export default function SignupForm() {
         }}
         className="space-y-4"
       >
-        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-paper p-1.5 ring-1 ring-mist">
-          {(
-            [
-              ["borrower", "Borrower", UserRound],
-              ["lender", "Lender", Landmark],
-            ] as const
-          ).map(([value, label, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setRole(value)}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition ${
-                role === value
-                  ? "bg-white text-ocean shadow-[0_4px_14px_rgb(79_91_213/0.15)]"
-                  : "text-ink/50 hover:text-navy"
-              }`}
-            >
-              <Icon className="size-4" /> {label}
-            </button>
-          ))}
-        </div>
         <Field label="Full name">
           <input className="field" value={name} onChange={e => setName(e.target.value)} autoComplete="name" required />
         </Field>

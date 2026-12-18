@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Empty, RiskBadge, StatusBadge, inr } from "./ui";
+import { tenureLabel } from "@/lib/tenure";
 import type { Loan, Role } from "@/types/app";
 import { ArrowRight } from "lucide-react";
 
@@ -23,13 +24,13 @@ export default function LoanTable({ loans, role, empty }: { loans: Loan[]; role:
           {loans.map(l => {
             const progress = l.total_due ? Math.min(100, (Number(l.repaid) / Number(l.total_due)) * 100) : 0;
             return (
-              <tr key={l.id} className="group border-b border-mist/60 last:border-0 hover:bg-[#f7f8ff]">
+              <tr key={l.id} className="group border-b border-mist/60 last:border-0 hover:bg-ocean/5">
                 <td className="px-5 py-3.5 sm:px-6">
                   <Link href={`/loans/${l.id}`} className="font-mono text-xs font-bold text-ocean hover:underline">
                     {l.ref}
                   </Link>
                   <p className="text-xs text-ink/45">
-                    {l.product?.name ?? "Loan"} · {l.tenure_months} mo
+                    {l.product?.name ?? "Loan"} · {tenureLabel(l)}
                   </p>
                 </td>
                 {role !== "borrower" && (

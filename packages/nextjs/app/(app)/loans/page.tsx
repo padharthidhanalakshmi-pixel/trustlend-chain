@@ -11,7 +11,7 @@ export const metadata = { title: "Loans" };
 
 const TABS: { key: string; label: string; match: LoanStatus[] }[] = [
   { key: "all", label: "All", match: [] },
-  { key: "review", label: "Awaiting decision", match: ["assessed"] },
+  { key: "review", label: "Awaiting decision", match: ["submitted", "assessed"] },
   { key: "approved", label: "Approved", match: ["approved"] },
   { key: "active", label: "Repaying", match: ["disbursed"] },
   { key: "closed", label: "Closed", match: ["closed"] },
@@ -47,8 +47,8 @@ export default async function LoansPage({ searchParams }: { searchParams: Promis
               href={t.key === "all" ? "/loans" : `/loans?tab=${t.key}`}
               className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition ${
                 t.key === tab.key
-                  ? "bg-gradient-to-r from-ocean to-steel text-white shadow-[0_6px_16px_rgb(79_91_213/0.28)]"
-                  : "bg-white text-ink/55 ring-1 ring-mist hover:text-navy"
+                  ? "bg-gradient-to-r from-ocean/20 to-steel/20 text-ocean ring-1 ring-ocean/40 shadow-[0_0_20px_rgb(242_166_90/0.15)]"
+                  : "bg-surface text-ink/55 ring-1 ring-mist hover:text-navy"
               }`}
             >
               {t.label} <span className="opacity-70">{n}</span>

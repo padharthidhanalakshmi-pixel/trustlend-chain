@@ -1,7 +1,22 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-const PROTECTED = ["/dashboard", "/loans", "/identity", "/model", "/admin", "/audit"];
+const PROTECTED = [
+  "/dashboard",
+  "/loans",
+  "/identity",
+  "/model",
+  "/admin",
+  "/audit",
+  "/onboarding",
+  "/borrow",
+  "/transactions",
+  "/credit",
+  "/policy",
+  "/documents",
+  "/calculator",
+];
 const AUTH_PAGES = ["/login", "/signup", "/forgot-password"];
 
 export async function updateSession(request: NextRequest) {
@@ -35,18 +50,28 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
+  // Accounts with an authenticator app stay "half signed in" until the 6-digit code is entered.
+  const needsCode = user ? await needsSecondStep(supabase) : false;
 
-  if (!user && PROTECTED.some(p => path.startsWith(p))) {
+  if ((!user || needsCode) && PROTECTED.some(p => path.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
     url.searchParams.set("next", path);
+    if (needsCode) url.searchParams.set("step", "code");
     return NextResponse.redirect(url);
   }
-  if (user && AUTH_PAGES.includes(path)) {
+  if (user && !needsCode && AUTH_PAGES.includes(path)) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);
   }
   return response;
+}
+
+/** True when the account has a verified authenticator but this session has not passed it yet (aal1 → aal2). */
+export async function needsSecondStep(supabase: SupabaseClient) {
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return data?.nextLevel === "aal2" && data.currentLevel !== "aal2";
 }

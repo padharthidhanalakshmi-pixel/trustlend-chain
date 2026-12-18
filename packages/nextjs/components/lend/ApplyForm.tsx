@@ -92,7 +92,7 @@ export default function ApplyForm({ products }: { products: LoanProduct[] }) {
                 key={p.id}
                 onClick={() => setProductId(p.id)}
                 className={`rounded-2xl p-4 text-left ring-1 transition ${
-                  p.id === productId ? "bg-[#eef0ff] ring-2 ring-ocean" : "bg-white ring-mist hover:ring-ocean/40"
+                  p.id === productId ? "bg-ocean/10 ring-2 ring-ocean" : "bg-surface ring-mist hover:ring-ocean/40"
                 }`}
               >
                 <p className="text-sm font-extrabold text-ink">{p.name}</p>
@@ -141,7 +141,7 @@ export default function ApplyForm({ products }: { products: LoanProduct[] }) {
                   key={k}
                   type="button"
                   onClick={() => fill(k)}
-                  className="chip !cursor-pointer hover:bg-[#eef0ff]"
+                  className="chip !cursor-pointer hover:bg-ocean/10"
                 >
                   <Sparkles className="size-3" /> {k} sample
                 </button>

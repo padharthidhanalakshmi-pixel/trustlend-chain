@@ -11,7 +11,9 @@ export const GET = handler(async () => {
   await requireRole("admin");
   const { data } = await createAdminClient()
     .from("profiles")
-    .select("id,full_name,email,role,wallet_address,onchain_registered,credential_tx,created_at")
+    .select(
+      "id,full_name,email,role,wallet_address,onchain_registered,credential_tx,kyc_status,credit_limit,blocked,created_at",
+    )
     .order("created_at", { ascending: false });
   return ok(data ?? []);
 });

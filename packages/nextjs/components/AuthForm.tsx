@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GoogleButton, { OrDivider } from "@/components/GoogleButton";
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/config";
-import { Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
+import { createClient } from "@/lib/supabase";
+import { Eye, EyeOff, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 
 /** Email + password login. (Signup lives in SignupForm, with email OTP verification.) */
 export default function AuthForm() {
@@ -19,6 +19,9 @@ export default function AuthForm() {
   const [error, setError] = useState<string | null>(params.get("error"));
   const [captcha, setCaptcha] = useState<{ image: string; token: string } | null>(null);
   const [answer, setAnswer] = useState("");
+  // Step 2 for staff accounts: the 6-digit code from Microsoft Authenticator.
+  const [step, setStep] = useState<"password" | "code">(params.get("step") === "code" ? "code" : "password");
+  const [code, setCode] = useState("");
 
   const newCaptcha = useCallback(async () => {
     setAnswer("");
@@ -45,9 +48,76 @@ export default function AuthForm() {
       newCaptcha();
       return setError(body.error ?? "Login failed. Please try again.");
     }
+    const body = await res.json().catch(() => ({}));
+    if (body.mfa) {
+      setLoading(false);
+      return setStep("code");
+    }
     router.push(next);
     router.refresh();
   }
+
+  async function onCode(e: React.SyntheticEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    const res = await fetch("/api/auth/mfa", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setLoading(false);
+      setCode("");
+      return setError(body.error ?? "That code didn't work.");
+    }
+    router.push(next);
+    router.refresh();
+  }
+
+  async function restart() {
+    await createClient().auth.signOut();
+    setStep("password");
+    setCode("");
+    setError(null);
+    newCaptcha();
+  }
+
+  if (step === "code")
+    return (
+      <div className="w-full max-w-sm animate-fade-up">
+        <span className="grid size-14 place-items-center rounded-2xl bg-ocean/10 text-ocean">
+          <ShieldCheck className="size-7" />
+        </span>
+        <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-navy">Two-step verification</h1>
+        <p className="mt-2 text-ink/55">
+          Open <b className="text-navy">Microsoft Authenticator</b> on your phone and enter the 6-digit code shown for{" "}
+          <b className="text-navy">TrustLend</b>.
+        </p>
+        <form onSubmit={onCode} className="mt-8 space-y-4">
+          <input
+            className="field text-center text-3xl font-black tracking-[0.5em]"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={6}
+            placeholder="••••••"
+            value={code}
+            onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            aria-label="Authenticator code"
+          />
+          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">{error}</p>}
+          <button className="btn-main w-full !py-3" disabled={loading || code.length !== 6}>
+            {loading && <Loader2 className="size-4 animate-spin" />} Verify and continue
+          </button>
+        </form>
+        <p className="mt-4 text-center text-xs text-ink/45">The code changes every 30 seconds.</p>
+        <button onClick={restart} className="mt-6 w-full text-center text-sm font-bold text-ocean hover:underline">
+          Use a different account
+        </button>
+      </div>
+    );
 
   return (
     <div className="w-full max-w-sm animate-fade-up">
@@ -141,29 +211,6 @@ export default function AuthForm() {
           {loading && <Loader2 className="size-4 animate-spin" />} Log in
         </button>
       </form>
-
-      <div className="mt-6 rounded-2xl bg-paper p-4 ring-1 ring-mist">
-        <p className="text-xs font-bold uppercase tracking-wider text-ink/50">Demo accounts — click to fill</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {DEMO_ACCOUNTS.map(a => (
-            <button
-              key={a.email}
-              type="button"
-              className="btn-line !py-2 text-xs"
-              onClick={() => {
-                setEmail(a.email);
-                setPassword(DEMO_PASSWORD);
-                setError(null);
-              }}
-            >
-              {a.role}
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-ink/45">
-          Password <span className="font-mono font-semibold">{DEMO_PASSWORD}</span> · then type the captcha digits
-        </p>
-      </div>
 
       <p className="mt-8 text-center text-sm text-ink/55">
         Don&apos;t have an account?{" "}

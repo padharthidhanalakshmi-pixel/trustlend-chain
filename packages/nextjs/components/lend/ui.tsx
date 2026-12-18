@@ -10,7 +10,7 @@ export const shortHash = (h?: string | null, n = 6) => (h ? `${h.slice(0, n + 2)
 
 const STATUS_STYLE: Record<LoanStatus, string> = {
   submitted: "bg-slate-100 text-slate-700",
-  assessed: "bg-[#eef0ff] text-ocean",
+  assessed: "bg-ocean/10 text-ocean",
   approved: "bg-sky-50 text-sky-700",
   rejected: "bg-red-50 text-red-700",
   disbursed: "bg-amber-50 text-amber-700",
@@ -76,7 +76,7 @@ export function ScoreGauge({ score, category }: { score: number; category: RiskC
           strokeLinecap="round"
           strokeDasharray={`${t * 251.3} 251.3`}
         />
-        <circle cx={x} cy={y} r="9" fill="#fff" stroke="#4f5bd5" strokeWidth="4" />
+        <circle cx={x} cy={y} r="9" fill="#fff" stroke="#f2a65a" strokeWidth="4" />
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center">
         <p className="text-4xl font-black tracking-tight text-ink">{score}</p>

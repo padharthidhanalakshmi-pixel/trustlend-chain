@@ -6,34 +6,67 @@ import Logo from "@/components/Logo";
 import type { Role } from "@/types/app";
 import {
   Activity,
+  BadgeCheck,
+  BookOpen,
   BrainCircuit,
-  FilePlus2,
+  Calculator,
   Files,
   Fingerprint,
+  FolderLock,
+  Gauge,
+  HandCoins,
+  House,
   LayoutDashboard,
   type LucideIcon,
   Package,
+  ReceiptText,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
 } from "lucide-react";
 
 type Item = { href: string; label: string; icon: LucideIcon };
 
 function navFor(role: Role): { title: string; items: Item[] }[] {
-  const loansLabel = role === "borrower" ? "My loans" : role === "lender" ? "Review queue" : "All loans";
+  if (role === "borrower")
+    return [
+      {
+        title: "Money",
+        items: [
+          { href: "/dashboard", label: "Home", icon: House },
+          { href: "/borrow", label: "Borrow", icon: HandCoins },
+          { href: "/calculator", label: "Loan calculator", icon: Calculator },
+          { href: "/loans", label: "My loans", icon: Files },
+          { href: "/transactions", label: "Transactions", icon: ReceiptText },
+        ],
+      },
+      {
+        title: "Account",
+        items: [
+          { href: "/credit", label: "Credit score", icon: Gauge },
+          { href: "/identity", label: "Identity & KYC", icon: Fingerprint },
+          { href: "/documents", label: "Documents (IPFS)", icon: FolderLock },
+          { href: "/policy", label: "Loan policy", icon: BookOpen },
+        ],
+      },
+    ];
+  const loansLabel = role === "lender" ? "Review queue" : "All loans";
   const main: Item[] = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-    ...(role === "borrower" ? [{ href: "/loans/new", label: "Apply for a loan", icon: FilePlus2 }] : []),
     { href: "/loans", label: loansLabel, icon: Files },
   ];
   const trust: Item[] = [
     { href: "/identity", label: "Digital identity", icon: Fingerprint },
+    { href: "/documents", label: "Documents (IPFS)", icon: FolderLock },
+    { href: "/calculator", label: "Loan calculator", icon: Calculator },
     { href: "/model", label: "AI risk model", icon: BrainCircuit },
     ...(role === "auditor" || role === "admin" ? [{ href: "/audit", label: "Audit & verify", icon: ShieldCheck }] : []),
   ];
   const admin: Item[] =
     role === "admin"
       ? [
+          { href: "/admin/kyc", label: "KYC review", icon: BadgeCheck },
+          { href: "/admin/policy", label: "Credit policy", icon: SlidersHorizontal },
           { href: "/admin/users", label: "Users & roles", icon: Users },
           { href: "/admin/products", label: "Loan products", icon: Package },
           { href: "/admin/activity", label: "System activity", icon: Activity },
@@ -54,7 +87,7 @@ const isActive = (path: string, href: string) =>
     : path === href || path.startsWith(href + "/");
 
 const ROLE_CHIP: Record<Role, string> = {
-  borrower: "bg-[#eef0ff] text-ocean",
+  borrower: "bg-ocean/10 text-ocean",
   lender: "bg-emerald-50 text-emerald-700",
   admin: "bg-amber-50 text-amber-700",
   auditor: "bg-sky-50 text-sky-700",
@@ -71,7 +104,7 @@ export function RoleChip({ role }: { role: Role }) {
 export default function Sidebar({ name, email, role }: { name: string; email: string; role: Role }) {
   const path = usePathname();
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-mist bg-white/70 p-4 backdrop-blur-xl lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-mist bg-space/60 p-4 backdrop-blur-xl lg:flex">
       <div className="px-2 py-2">
         <Logo />
       </div>
@@ -87,8 +120,8 @@ export default function Sidebar({ name, email, role }: { name: string; email: st
                   href={href}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                     active
-                      ? "bg-gradient-to-r from-ocean to-steel text-white shadow-[0_6px_16px_rgb(79_91_213/0.28)]"
-                      : "text-ink/55 hover:bg-[#eef0ff] hover:text-navy"
+                      ? "bg-gradient-to-r from-ocean/20 to-steel/20 text-ocean ring-1 ring-ocean/40 shadow-[0_0_20px_rgb(242_166_90/0.15)]"
+                      : "text-ink/55 hover:bg-ocean/10 hover:text-navy"
                   }`}
                 >
                   <Icon className="size-4" /> {label}
@@ -120,14 +153,14 @@ export function MobileNav({ role }: { role: Role }) {
   const path = usePathname();
   return (
     <div className="lg:hidden">
-      <nav className="flex gap-1 overflow-x-auto border-b border-mist bg-white/70 px-4 py-2">
+      <nav className="flex gap-1 overflow-x-auto border-b border-mist bg-space/70 px-4 py-2">
         {navFor(role)
           .flatMap(s => s.items)
           .map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold ${isActive(path, href) ? "bg-[#eef0ff] text-ocean" : "text-ink/50"}`}
+              className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold ${isActive(path, href) ? "bg-ocean/10 text-ocean" : "text-ink/50"}`}
             >
               <Icon className="size-4" /> {label}
             </Link>

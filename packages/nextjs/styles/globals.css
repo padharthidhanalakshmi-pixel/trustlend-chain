@@ -3,16 +3,62 @@
 /* Light-only app: the dark variant never matches */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-/* ===== Palette: indigo / periwinkle on lavender (token names kept so every component re-themes) ===== */
+/* ===== Palette: "VeriLend" warm night — honey / amber / rose / sage on espresso, cream text.
+   Token names are kept from earlier themes so every component re-themes from here. ===== */
 @theme {
-  --color-ink: #16142f; /* body text */
-  --color-navy: #1e1b4b; /* primary */
-  --color-ocean: #4f5bd5; /* primary hover / gradients */
-  --color-steel: #6a82fb; /* secondary accent */
-  --color-ice: #c7d2fe; /* light accent */
-  --color-mist: #e0e3fa; /* borders */
-  --color-paper: #f5f6ff; /* subtle backgrounds */
+  --color-ink: #f4eadb; /* cream body text (use /55 etc. for muted) */
+  --color-navy: #fbf3e6; /* headings / strong text */
+  --color-ocean: #f2a65a; /* amber accent */
+  --color-steel: #e07a6a; /* rose accent */
+  --color-honey: #ffd39a;
+  --color-ice: #4a3526; /* soft accent */
+  --color-mist: rgb(244 234 219 / 0.12); /* lines & borders */
+  --color-paper: rgb(244 234 219 / 0.04); /* subtle fills */
+  --color-space: #120e0b; /* page background */
+  --color-surface: #1c1612; /* opaque panels: modals, menus */
+  --color-glow: #9cc5a1; /* sage success */
 
+  /* status palettes re-tuned for the dark warm background */
+  --color-emerald-50: rgb(156 197 161 / 0.12);
+  --color-emerald-100: rgb(156 197 161 / 0.18);
+  --color-emerald-200: rgb(156 197 161 / 0.3);
+  --color-emerald-500: #9cc5a1;
+  --color-emerald-600: #9cc5a1;
+  --color-emerald-700: #b5d6b9;
+  --color-emerald-800: #cfe5d1;
+  --color-green-50: rgb(156 197 161 / 0.12);
+  --color-green-600: #9cc5a1;
+  --color-green-700: #b5d6b9;
+  --color-red-50: rgb(224 122 106 / 0.12);
+  --color-red-100: rgb(224 122 106 / 0.22);
+  --color-red-200: rgb(224 122 106 / 0.32);
+  --color-red-500: #e07a6a;
+  --color-red-600: #e88a7b;
+  --color-red-700: #f0a093;
+  --color-red-800: #f6bdb3;
+  --color-rose-50: rgb(224 122 106 / 0.12);
+  --color-rose-500: #e07a6a;
+  --color-rose-600: #e88a7b;
+  --color-rose-700: #f0a093;
+  --color-amber-50: rgb(242 166 90 / 0.12);
+  --color-amber-100: rgb(242 166 90 / 0.2);
+  --color-amber-200: rgb(242 166 90 / 0.3);
+  --color-amber-500: #f2a65a;
+  --color-amber-600: #f2a65a;
+  --color-amber-700: #ffc27e;
+  --color-amber-800: #ffd39a;
+  --color-sky-50: rgb(255 211 154 / 0.1);
+  --color-sky-600: #ffd39a;
+  --color-sky-700: #ffd39a;
+  --color-orange-50: rgb(242 166 90 / 0.12);
+  --color-orange-700: #ffc27e;
+  --color-slate-100: rgb(244 234 219 / 0.06);
+  --color-slate-500: #a89886;
+  --color-slate-600: #bfae9b;
+  --color-gray-100: rgb(244 234 219 / 0.06);
+  --color-gray-500: #a89886;
+
+  --font-serif: var(--font-instrument), Georgia, serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 
@@ -21,6 +67,10 @@
   --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-float: float 6s ease-in-out infinite;
   --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+  --animate-wiggle: wiggle 1s ease-in-out 2;
+  --animate-coin: coin-spin 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-float-shadow: float-shadow 1.6s ease-in-out infinite;
 
   @keyframes fade-up {
     from {
@@ -41,6 +91,63 @@
       transform: translateY(-8px);
     }
   }
+  @keyframes shake {
+    25% {
+      transform: translateX(-5px);
+    }
+    75% {
+      transform: translateX(5px);
+    }
+  }
+  @keyframes shine {
+    to {
+      background-position: 200% center;
+    }
+  }
+  @keyframes coin-spin {
+    0% {
+      transform: translateY(0) rotateY(0deg);
+    }
+    50% {
+      transform: translateY(-10px) rotateY(180deg);
+    }
+    100% {
+      transform: translateY(0) rotateY(360deg);
+    }
+  }
+  @keyframes float-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 0.35;
+    }
+    50% {
+      transform: scaleX(0.7);
+      opacity: 0.18;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    20%,
+    60% {
+      transform: rotate(-14deg);
+    }
+    40%,
+    80% {
+      transform: rotate(14deg);
+    }
+  }
   @keyframes pulse-ring {
     0% {
       box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5);
@@ -59,22 +166,22 @@
 @plugin "daisyui/theme" {
   name: "light";
   default: true;
-  --color-primary: #4f5bd5;
-  --color-primary-content: #ffffff;
-  --color-secondary: #eef0ff;
-  --color-secondary-content: #1e1b4b;
-  --color-accent: #6a82fb;
+  --color-primary: #f2a65a;
+  --color-primary-content: #1d140c;
+  --color-secondary: #2a2019;
+  --color-secondary-content: #f4eadb;
+  --color-accent: #e07a6a;
   --color-accent-content: #ffffff;
-  --color-neutral: #1e1b4b;
+  --color-neutral: #231b15;
   --color-neutral-content: #ffffff;
-  --color-base-100: #ffffff;
-  --color-base-200: #f5f6ff;
-  --color-base-300: #e8e6ff;
-  --color-base-content: #16142f;
+  --color-base-100: #1c1612;
+  --color-base-200: #16110d;
+  --color-base-300: #2a2019;
+  --color-base-content: #f4eadb;
   --color-info: #6a82fb;
-  --color-success: #10b981;
-  --color-warning: #f59e0b;
-  --color-error: #ef4444;
+  --color-success: #9cc5a1;
+  --color-warning: #ffb547;
+  --color-error: #ff5470;
 
   --radius-field: 0.75rem;
   --radius-box: 1.25rem;
@@ -92,14 +199,24 @@
   }
 }
 
-html,
+html {
+  background: var(--color-space);
+  color: var(--color-ink);
+  color-scheme: dark;
+}
+/* body stays transparent: an opaque body would paint over the fixed 3D canvas (z-index < 0) */
 body {
-  background: var(--color-paper);
+  background: transparent;
   color: var(--color-ink);
 }
 ::selection {
-  background: var(--color-ice);
-  color: var(--color-navy);
+  background: rgb(242 166 90 / 0.35);
+  color: #fff;
+}
+/* thin neon scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(120 160 255 / 0.3) transparent;
 }
 .btn {
   box-shadow: none;
@@ -113,21 +230,24 @@ body {
 
 /* ===== App utilities (prefixed names so they never clash with DaisyUI classes) ===== */
 @utility panel {
-  background: #fff;
-  border: 1px solid rgb(79 91 213 / 0.12);
+  background: rgb(28 22 18 / 0.6);
+  border: 1px solid var(--color-mist);
   border-radius: 1.25rem;
-  box-shadow: 0 12px 32px rgb(79 91 213 / 0.1);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(14px);
 }
 
 @utility gradient-text {
-  background: linear-gradient(100deg, var(--color-navy) 10%, var(--color-ocean) 45%, var(--color-steel) 90%);
+  background: linear-gradient(100deg, #ffd39a, #f2a65a 45%, #e07a6a, #ffd39a);
+  background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  animation: shine 6s linear infinite;
 }
 
 @utility dot-bg {
-  background-image: radial-gradient(rgb(106 130 251 / 0.22) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(120 160 255 / 0.18) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
@@ -139,8 +259,9 @@ body {
   padding: 0.3rem 0.75rem;
   font-size: 0.75rem;
   font-weight: 500;
-  background: #fff;
-  border: 1px solid var(--color-mist);
+  font-family: var(--font-mono);
+  background: rgb(242 166 90 / 0.06);
+  border: 1px solid rgb(242 166 90 / 0.35);
   color: var(--color-ocean);
 }
 
@@ -148,7 +269,8 @@ body {
   width: 100%;
   border-radius: 0.75rem;
   border: 1px solid var(--color-mist);
-  background: #fff;
+  background: rgb(255 255 255 / 0.04);
+  color: var(--color-ink);
   padding: 0.65rem 0.85rem;
   font-size: 0.875rem;
   outline: none;
@@ -156,11 +278,14 @@ body {
     border-color 0.15s,
     box-shadow 0.15s;
   &::placeholder {
-    color: #9aa9b6;
+    color: #7a6b5d;
   }
   &:focus {
-    border-color: var(--color-steel);
-    box-shadow: 0 0 0 4px rgb(199 210 254 / 0.35);
+    border-color: var(--color-ocean);
+    box-shadow: 0 0 0 4px rgb(242 166 90 / 0.15);
+  }
+  & option {
+    background: var(--color-surface);
   }
 }
 
@@ -173,21 +298,18 @@ body {
   padding: 0.65rem 1.15rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #fff;
+  color: #1d140c;
   cursor: pointer;
-  background: linear-gradient(135deg, var(--color-ocean) 0%, var(--color-steel) 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.15),
-    0 6px 16px rgb(79 91 213 / 0.28);
+  border-radius: 999px;
+  background: linear-gradient(120deg, var(--color-honey), var(--color-ocean));
+  box-shadow: 0 20px 50px -15px rgb(242 166 90 / 0.6);
   transition:
     transform 0.15s,
     box-shadow 0.15s,
     opacity 0.15s;
   &:hover {
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.15),
-      0 10px 22px rgb(79 91 213 / 0.36);
+    box-shadow: 0 26px 60px -15px rgb(242 166 90 / 0.8);
   }
   &:disabled {
     opacity: 0.5;
@@ -206,15 +328,16 @@ body {
   font-size: 0.875rem;
   font-weight: 600;
   border: 1px solid var(--color-mist);
-  background: #fff;
+  background: transparent;
   color: var(--color-navy);
   cursor: pointer;
   transition:
     background 0.15s,
     border-color 0.15s;
   &:hover {
-    background: var(--color-paper);
-    border-color: var(--color-ice);
+    background: rgb(242 166 90 / 0.06);
+    border-color: rgb(242 166 90 / 0.5);
+    color: var(--color-ocean);
   }
   &:disabled {
     opacity: 0.5;
@@ -228,13 +351,188 @@ html:root,
 html[data-theme] {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
-  --color-sui-primary: #e0e3fa;
-  --color-sui-primary-content: #1e1b4b;
-  --color-sui-primary-subtle: #eef0ff;
-  --color-sui-primary-neutral: #f5f6ff;
-  --color-sui-accent: #6a82fb;
-  --color-sui-base-100: #ffffff;
-  --color-sui-base-content: #16142f;
-  --color-sui-neutral: #f5f6ff;
-  --color-sui-neutral-content: #4f5bd5;
+  --color-sui-primary: #2a2019;
+  --color-sui-primary-content: #f4eadb;
+  --color-sui-primary-subtle: #231b15;
+  --color-sui-primary-neutral: #1c1612;
+  --color-sui-accent: #f2a65a;
+  --color-sui-base-100: #1c1612;
+  --color-sui-base-content: #f4eadb;
+  --color-sui-neutral: #231b15;
+  --color-sui-neutral-content: #f2a65a;
+}
+
+/* skeleton block with a moving sheen */
+@utility skeleton {
+  border-radius: 0.75rem;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 0%, rgb(242 166 90 / 0.1) 40%, rgb(255 255 255 / 0.04) 80%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* glowing pulse dot (status tags) */
+@utility live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-glow);
+  box-shadow: 0 0 10px var(--color-glow);
+  animation: pulse 1.6s infinite;
+}
+
+/* 3D tilt cards: transform is set from JS (components/Tilt.tsx); the glow follows the cursor */
+@utility tilt-glow {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.15s ease-out,
+    border-color 0.3s;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), rgb(242 166 90 / 0.12), transparent 40%);
+  }
+  &:hover {
+    border-color: rgb(242 166 90 / 0.5);
+  }
+}
+
+/* Editorial serif for page titles (Instrument Serif has one weight, so never fake-bold it) */
+h1,
+h2 {
+  font-family: var(--font-serif) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.02em;
+}
+h1 em,
+h2 em {
+  font-style: italic;
+  background: linear-gradient(100deg, #ffd39a, #f2a65a 45%, #e07a6a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* film grain over everything, like the landing design */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ===== landing "story" pieces ===== */
+.chapter > * {
+  opacity: 0;
+  transform: translateY(40px);
+  filter: blur(6px);
+  transition: 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chapter.in > * {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.chapter.in > *:nth-child(2) {
+  transition-delay: 0.1s;
+}
+.chapter.in > *:nth-child(3) {
+  transition-delay: 0.2s;
+}
+.chapter.in > *:nth-child(4) {
+  transition-delay: 0.3s;
+}
+.chapter.in > *:nth-child(5) {
+  transition-delay: 0.4s;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 500 11px var(--font-mono);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-ocean);
+  margin-bottom: 28px;
+}
+.kicker::before {
+  content: "";
+  width: 40px;
+  height: 1px;
+  background: var(--color-ocean);
+}
+.story-p {
+  font-size: 19px;
+  line-height: 1.7;
+  color: #a89886;
+  margin-top: 30px;
+  max-width: 500px;
+}
+.story-p b {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.go {
+  position: relative;
+  border: none;
+  cursor: pointer;
+  font: 500 15px var(--font-sans);
+  color: #1d140c;
+  padding: 18px 34px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #ffd39a, #f2a65a);
+  box-shadow: 0 20px 50px -15px rgb(242 166 90 / 0.6);
+  transition: 0.35s;
+}
+.go:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 26px 60px -15px rgb(242 166 90 / 0.8);
+}
+.story-link {
+  background: none;
+  border: none;
+  color: var(--color-ink);
+  font: 400 15px var(--font-sans);
+  cursor: pointer;
+  border-bottom: 1px solid #5e5248;
+  padding-bottom: 4px;
+  transition: 0.3s;
+}
+.story-link:hover {
+  border-color: #ffd39a;
+  color: #ffd39a;
+}
+.pill {
+  font: 400 12px var(--font-mono);
+  letter-spacing: 0.06em;
+  padding: 9px 16px;
+  border-radius: 999px;
+  color: var(--color-ink);
+  background: rgb(244 234 219 / 0.04);
+  border: 1px solid var(--color-mist);
+  backdrop-filter: blur(8px);
+  transition: 0.3s;
+}
+.pill:hover {
+  border-color: #f2a65a;
+  color: #ffd39a;
+  background: rgb(242 166 90 / 0.08);
+}
+.pill::before {
+  content: "●";
+  margin-right: 8px;
+  font-size: 8px;
+  vertical-align: 2px;
+  color: var(--c, #f2a65a);
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
 }

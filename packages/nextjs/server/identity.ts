@@ -17,9 +17,22 @@ export const issuerDid = () => `did:ethr:${CHAIN.id === 11155111 ? "sepolia:" : 
  * Registers the user's role on-chain (and gives demo credits) once. Waits for the transactions,
  * so call it in the background right after sign-in and again before any loan action.
  */
+const inflight = new Map<string, Promise<void>>();
+
 export async function ensureParty(profile: Profile) {
   if (profile.onchain_registered) return;
+  // One registration per user at a time: a background call and a request can overlap.
+  const running = inflight.get(profile.id);
+  if (running) return running;
+  const job = registerParty(profile).finally(() => inflight.delete(profile.id));
+  inflight.set(profile.id, job);
+  return job;
+}
+
+async function registerParty(profile: Profile) {
   const db = createAdminClient();
+  const { data: fresh } = await db.from("profiles").select("onchain_registered").eq("id", profile.id).single();
+  if (fresh?.onchain_registered) return;
   const id = partyId(profile.id);
   const onchain = await readParty(id);
   if (onchain.role !== ROLE_ENUM[profile.role]) {
@@ -62,7 +75,9 @@ export async function issueCredential(profile: Profile) {
       role: profile.role,
       emailVerified: true,
       wallet: profile.wallet_address,
-      assurance: "demo" as const,
+      kycStatus: profile.kyc_status,
+      kycVerifiedAt: profile.kyc_status === "verified" ? (profile.kyc?.reviewed_at ?? null) : null,
+      assurance: profile.kyc_status === "verified" ? ("kyc-reviewed" as const) : ("demo" as const),
     },
   };
   const proofValue = await issuer.signMessage({ message: canonical(unsigned) });

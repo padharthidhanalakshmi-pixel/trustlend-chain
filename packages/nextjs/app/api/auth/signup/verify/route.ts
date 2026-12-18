@@ -4,8 +4,8 @@ import { createClient } from "@/server/supabase";
 
 // Step 2 of signup: check the code, then create the account and sign the user in (session cookies set here).
 export const POST = handler(async (req: Request) => {
-  const { name, email: raw, password, code, role: rawRole } = await req.json();
-  const role = rawRole === "lender" ? "lender" : "borrower"; // admin/auditor are granted by an admin, never self-chosen
+  const { name, email: raw, password, code } = await req.json();
+  const role = "borrower"; // public signup is for customers; lender, auditor and admin access is granted by an admin
   const email = String(raw ?? "")
     .trim()
     .toLowerCase();

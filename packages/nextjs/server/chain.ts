@@ -149,6 +149,17 @@ export function send(fn: Fn, args: readonly unknown[], onHash?: (hash: Hex) => P
   return p;
 }
 
+/**
+ * Like `send`, but resolves as soon as the transaction is broadcast (hash known) instead of when it is mined.
+ * It still holds its place in the relayer queue until mined, so a transaction queued after it
+ * (e.g. the repayment that spends these credits) is only sent once this one is confirmed.
+ */
+export function sendFast(fn: Fn, args: readonly unknown[]) {
+  return new Promise<Hex>((resolve, reject) => {
+    send(fn, args, hash => resolve(hash)).catch(reject);
+  });
+}
+
 export function loanIdFromReceipt(receipt: Awaited<ReturnType<typeof send>>["receipt"]): number | null {
   for (const log of receipt.logs) {
     try {

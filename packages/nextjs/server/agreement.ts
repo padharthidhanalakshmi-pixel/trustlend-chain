@@ -1,3 +1,4 @@
+import { instalments, tenureLabel } from "@/lib/tenure";
 import type { Loan } from "@/types/app";
 import { createHash } from "node:crypto";
 import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf-lib";
@@ -38,7 +39,7 @@ export async function buildAgreementPdf(loan: Loan, parties: Parties, ledgerHash
   };
 
   const rate = (loan.rate_bps ?? 0) / 100;
-  const monthly = (loan.total_due ?? loan.amount) / loan.tenure_months; // equal instalments of the simple-interest total
+  const monthly = (loan.total_due ?? loan.amount) / instalments(loan); // equal instalments of the simple-interest total
   heading("Parties");
   line("Borrower", parties.borrowerName, bold);
   line("Borrower party id", shortHex(parties.borrowerParty), mono);
@@ -48,7 +49,7 @@ export async function buildAgreementPdf(loan: Loan, parties: Parties, ledgerHash
   heading("Terms");
   line("Principal", inr(loan.amount), bold);
   line("Interest rate", `${rate.toFixed(2)}% p.a. (simple, recorded on-chain)`);
-  line("Tenure", `${loan.tenure_months} months`);
+  line("Tenure", tenureLabel(loan));
   line("Total repayable", inr(loan.total_due ?? loan.amount), bold);
   line("Indicative EMI", inr(monthly));
   line("Purpose", loan.purpose || "—");

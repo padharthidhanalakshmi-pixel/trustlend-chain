@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { after } from "next/server";
+import CustomerHome from "@/components/app/CustomerHome";
+import RemindersCard from "@/components/app/RemindersCard";
 import PageHeader from "@/components/dashboard/PageHeader";
 import LoanTable from "@/components/lend/LoanTable";
 import { Card, Empty, Stat, dateTime, inr } from "@/components/lend/ui";
@@ -9,18 +11,7 @@ import { listLoans } from "@/server/loans";
 import { displayName, getSession } from "@/server/roles";
 import { createAdminClient } from "@/server/supabaseAdmin";
 import type { LedgerKind, Loan, Profile } from "@/types/app";
-import {
-  BadgeCheck,
-  Bell,
-  CircleDollarSign,
-  FilePlus2,
-  Files,
-  Gauge,
-  Hourglass,
-  ShieldCheck,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { BadgeCheck, Bell, CircleDollarSign, Files, Gauge, Hourglass, ShieldCheck, Users, Wallet } from "lucide-react";
 
 export const metadata = { title: "Overview" };
 
@@ -39,6 +30,7 @@ export default async function Overview() {
   const session = await getSession();
   const profile = session!.profile;
   if (!profile.onchain_registered) after(() => ensureParty(profile).catch(console.error));
+  if (profile.role === "borrower") return <CustomerHome name={displayName(profile)} />;
 
   const loans = await listLoans(profile);
   const hour = new Date().getHours();
@@ -57,15 +49,12 @@ export default async function Overview() {
 
   return (
     <>
-      <PageHeader title={`${greet}, ${displayName(profile)} 👋`} subtitle={SUBTITLE[profile.role]}>
-        {profile.role === "borrower" && (
-          <Link href="/loans/new" className="btn-main">
-            <FilePlus2 className="size-4" /> Apply for a loan
-          </Link>
-        )}
-      </PageHeader>
+      <PageHeader title={`${greet}, ${displayName(profile)} 👋`} subtitle={SUBTITLE[profile.role]} />
       <div className="space-y-6">
         <Stats profile={profile} loans={loans} />
+        <Pipeline loans={loans} />
+        {profile.role === "admin" && <KycPending />}
+        {profile.role === "admin" && <RemindersCard />}
         <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <Card
             title={TABLE_TITLE[profile.role]}
@@ -75,22 +64,7 @@ export default async function Overview() {
               </Link>
             }
           >
-            <LoanTable
-              loans={tableRows(profile, loans).slice(0, 6)}
-              role={profile.role}
-              empty={
-                profile.role === "borrower" ? (
-                  <>
-                    No loans yet.{" "}
-                    <Link href="/loans/new" className="font-bold text-ocean">
-                      Apply for your first loan
-                    </Link>
-                  </>
-                ) : (
-                  "Nothing here yet."
-                )
-              }
-            />
+            <LoanTable loans={tableRows(profile, loans).slice(0, 6)} role={profile.role} empty="Nothing here yet." />
           </Card>
           <Card title="Alerts" subtitle="Latest events on your loans" action={<Bell className="size-4 text-ocean" />}>
             {recent?.length ? (
@@ -218,5 +192,61 @@ async function Stats({ profile, loans }: { profile: Profile; loans: Loan[] }) {
         icon={<Gauge className="size-4" />}
       />
     </div>
+  );
+}
+
+const PIPE: { key: string; label: string; match: Loan["status"][]; tone: string }[] = [
+  { key: "review", label: "Pending decision", match: ["submitted", "assessed"], tone: "text-amber-600" },
+  { key: "approved", label: "Approved · to disburse", match: ["approved"], tone: "text-ocean" },
+  { key: "active", label: "Active · repaying", match: ["disbursed"], tone: "text-steel" },
+  { key: "closed", label: "Closed", match: ["closed"], tone: "text-emerald-600" },
+  { key: "rejected", label: "Rejected", match: ["rejected"], tone: "text-red-600" },
+];
+
+/** Loan pipeline at a glance: how many loans are pending, approved, repaying, closed or rejected. */
+function Pipeline({ loans }: { loans: Loan[] }) {
+  const total = loans.length || 1;
+  return (
+    <div className="panel p-5">
+      <p className="mb-4 text-xs font-bold uppercase tracking-wider text-ink/45">Loan pipeline</p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {PIPE.map(p => {
+          const n = loans.filter(l => p.match.includes(l.status)).length;
+          return (
+            <Link
+              key={p.key}
+              href={`/loans?tab=${p.key}`}
+              className="rounded-2xl bg-paper p-4 ring-1 ring-mist transition hover:ring-ocean/50"
+            >
+              <p className={`text-3xl font-black ${p.tone}`}>{n}</p>
+              <p className="mt-1 text-xs font-semibold text-ink/55">{p.label}</p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/5">
+                <div className="h-full rounded-full bg-current opacity-60" style={{ width: `${(n / total) * 100}%` }} />
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Admin: identity verifications waiting for review. */
+async function KycPending() {
+  const { count } = await createAdminClient()
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("kyc_status", "pending");
+  if (!count) return null;
+  return (
+    <Link
+      href="/admin/kyc"
+      className="flex items-center justify-between rounded-2xl bg-amber-50 p-4 text-sm text-amber-700 ring-1 ring-amber-200 transition hover:ring-amber-500"
+    >
+      <span>
+        <b>{count}</b> identity verification{count === 1 ? "" : "s"} waiting for your review
+      </span>
+      <span className="font-bold">Review →</span>
+    </Link>
   );
 }

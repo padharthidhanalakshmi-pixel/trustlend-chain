@@ -91,7 +91,10 @@ function callFor(e: LedgerEvent, loan: Loan, chainId: bigint | null) {
         args: [need(), p.score as number, RISK_ENUM[p.category as keyof typeof RISK_ENUM], h],
       } as const;
     case "approved":
-      return { fn: "approveLoan", args: [need(), partyId(p.lender_id), p.rate_bps as number, h] } as const;
+      return {
+        fn: "approveLoan",
+        args: [need(), partyId(p.lender_id), (p.chain_rate_bps ?? p.rate_bps) as number, h],
+      } as const;
     case "rejected":
       return { fn: "rejectLoan", args: [need(), partyId(p.lender_id), h] } as const;
     case "agreement_stored":

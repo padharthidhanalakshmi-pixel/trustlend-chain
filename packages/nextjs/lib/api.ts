@@ -1,13 +1,23 @@
 // Frontend → backend client. Every component calls the backend through here.
+import type { userDetail } from "@/server/adminUsers";
+import type { DocumentItem } from "@/server/documents";
+import type { Notice } from "@/server/notifications";
+import type { CustomerOverview } from "@/server/overview";
 import type {
   Applicant,
   ContractCall,
+  CreditHistory,
   DocumentRow,
+  FinanceProfile,
   IdentityCredential,
+  Installment,
+  KycStatus,
   LedgerEvent,
   LedgerVerification,
   Loan,
   LoanProduct,
+  Payment,
+  PaymentMethod,
   Profile,
   Role,
 } from "@/types/app";
@@ -41,13 +51,8 @@ export const api = {
   auth: {
     signupStart: (input: { name: string; email: string; password: string }) =>
       request<{ sent: boolean; resendInSec: number }>("/api/auth/signup/start", json("POST", input)),
-    signupVerify: (input: {
-      name: string;
-      email: string;
-      password: string;
-      code: string;
-      role: "borrower" | "lender";
-    }) => request<{ userId: string }>("/api/auth/signup/verify", json("POST", input)),
+    signupVerify: (input: { name: string; email: string; password: string; code: string }) =>
+      request<{ userId: string }>("/api/auth/signup/verify", json("POST", input)),
     resetStart: (input: { email: string }) =>
       request<{ sent: boolean; resendInSec: number }>("/api/auth/reset/start", json("POST", input)),
     resetVerify: (input: { email: string; code: string; password: string }) =>
@@ -64,9 +69,10 @@ export const api = {
     apply: (input: {
       product_id: string;
       amount: number;
-      tenure_months: number;
+      tenure?: string;
+      tenure_months?: number;
       purpose?: string;
-      applicant: Applicant;
+      applicant?: Applicant;
     }) => request<Loan>("/api/loans", json("POST", input)),
     decide: (id: string, input: { decision: "approve" | "reject"; reason: string; rate_bps?: number }) =>
       request<Loan>(`/api/loans/${id}/decision`, json("POST", input)),
@@ -87,6 +93,7 @@ export const api = {
     },
   },
   documents: {
+    list: () => request<DocumentItem[]>("/api/documents"),
     verify: (id: string) =>
       request<{ match: boolean; expected: string; actual: string; bytes: number; ms: number }>(
         `/api/documents/${id}/verify`,
@@ -122,6 +129,12 @@ export const api = {
   admin: {
     users: () => request<(Profile & { created_at: string })[]>("/api/admin/users"),
     setRole: (id: string, role: Role) => request<Profile>("/api/admin/users", json("PATCH", { id, role })),
+    user: (id: string) => request<UserDetail>(`/api/admin/users/${id}`),
+    block: (id: string, block: boolean, reason = "") =>
+      request<{ blocked: boolean }>(
+        `/api/admin/users/${id}`,
+        json("PATCH", { action: block ? "block" : "unblock", reason }),
+      ),
     products: () => request<LoanProduct[]>("/api/admin/products"),
     createProduct: (p: Partial<LoanProduct>) => request<LoanProduct>("/api/admin/products", json("POST", p)),
     updateProduct: (p: Partial<LoanProduct> & { id: string }) =>
@@ -133,4 +146,90 @@ export const api = {
         relayer: { address: string; eth: number | null };
       }>("/api/admin/activity"),
   },
+};
+
+// ───────────── customer app ─────────────
+
+export type CreditReport = CreditHistory & {
+  loans: (Loan & { schedule: Installment[] })[];
+  profile: {
+    full_name: string | null;
+    credit_score: number | null;
+    credit_limit: number | null;
+    kyc_status: KycStatus;
+    created_at: string;
+  } | null;
+};
+
+export type KycQueueItem = Pick<
+  Profile,
+  | "id"
+  | "full_name"
+  | "email"
+  | "city"
+  | "kyc_status"
+  | "kyc"
+  | "finance"
+  | "credit_limit"
+  | "credit_score"
+  | "created_at"
+>;
+
+export type UserDetail = Awaited<ReturnType<typeof userDetail>>;
+export type IntentStatus = "pending" | "processing" | "paid" | "failed" | "expired";
+export type PhoneIntent = {
+  status: IntentStatus;
+  error: string | null;
+  kind: "emi" | "prepay" | "topup";
+  amount: number;
+  loan_ref: string | null;
+  payer: string;
+  expires_at: string;
+  tries_left: number;
+};
+
+export const customer = {
+  overview: () => request<CustomerOverview>("/api/overview"),
+  kyc: {
+    get: () =>
+      request<{ status: KycStatus; kyc: Profile["kyc"]; finance: FinanceProfile | null; credit_limit: number | null }>(
+        "/api/kyc",
+      ),
+    submit: (fd: FormData) => request<{ status: KycStatus }>("/api/kyc", { method: "POST", body: fd }),
+  },
+  pay: (input: {
+    kind: "emi" | "prepay" | "topup";
+    loanId?: string;
+    amount: number;
+    method: PaymentMethod;
+    detail?: string;
+    pin: string;
+  }) => request<Payment>("/api/pay", json("POST", input)),
+  payments: () => request<Payment[]>("/api/payments"),
+  qr: {
+    create: (input: { kind: "emi" | "prepay" | "topup"; loanId?: string; amount: number }) =>
+      request<{ id: string; token: string; expires_at: string }>("/api/pay/intent", json("POST", input)),
+    status: (id: string) =>
+      request<{ status: IntentStatus; error: string | null; expires_at: string; payment: Payment | null }>(
+        `/api/pay/intent/${id}`,
+      ),
+    phone: (id: string, t: string) => request<PhoneIntent>(`/api/pay/intent/${id}?t=${encodeURIComponent(t)}`),
+    approve: (id: string, t: string, pin: string) =>
+      request<{ status: "paid"; ref?: string }>(`/api/pay/intent/${id}/approve`, json("POST", { t, pin })),
+  },
+  credit: (userId?: string) => request<CreditReport>(`/api/credit${userId ? `?user=${userId}` : ""}`),
+  runReminders: () => request<{ checked: number; sent: string[] }>("/api/admin/reminders", json("POST", {})),
+  sampleReminder: (to: string, threshold: string) =>
+    request<{ sent: boolean }>("/api/admin/reminders", json("POST", { sample: true, to, threshold })),
+  notices: () => request<{ items: Notice[]; unread: number }>("/api/notifications"),
+  readNotices: () => request<{ ok: boolean }>("/api/notifications", { method: "POST" }),
+  policy: () => request<{ ladder: number[]; updated_at: string | null }>("/api/policy"),
+  savePolicy: (ladder: number[]) =>
+    request<{ ladder: number[]; customers: number }>("/api/policy", json("PUT", { ladder })),
+  kycQueue: (status = "pending") => request<KycQueueItem[]>(`/api/admin/kyc?status=${status}`),
+  reviewKyc: (userId: string, decision: "approve" | "reject", note: string) =>
+    request<{ status: KycStatus; credit_limit?: number; credit_score?: number }>(
+      "/api/admin/kyc",
+      json("POST", { userId, decision, note }),
+    ),
 };

@@ -26,7 +26,7 @@ export default function GoogleButton({ next = "/dashboard", label = "Continue wi
         type="button"
         onClick={signIn}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-3 rounded-[0.65rem] border border-mist bg-white px-4 py-3 text-sm font-semibold text-navy shadow-sm transition hover:-translate-y-px hover:bg-paper hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-3 rounded-[0.65rem] border border-mist bg-surface px-4 py-3 text-sm font-semibold text-navy shadow-sm transition hover:-translate-y-px hover:bg-paper hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? <Loader2 className="size-4 animate-spin" /> : <GoogleLogo />}
         {label}

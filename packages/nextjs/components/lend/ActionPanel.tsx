@@ -5,7 +5,7 @@ import type { LoanBundle } from "./LoanDetail";
 import { Card, ErrorNote, inr } from "./ui";
 import { api } from "@/lib/api";
 import type { Role } from "@/types/app";
-import { BadgeCheck, Banknote, CheckCircle2, Circle, Coins, Gavel, Hourglass, Loader2, XCircle } from "lucide-react";
+import { BadgeCheck, Banknote, CheckCircle2, Circle, Gavel, Hourglass, Loader2, XCircle } from "lucide-react";
 import { notification } from "~~/utils/scaffold-eth";
 
 export default function ActionPanel({
@@ -23,7 +23,8 @@ export default function ActionPanel({
   if (role === "lender" && loan.status === "assessed") return <DecisionForm bundle={bundle} onDone={onDone} />;
   if (role === "lender" && loan.status === "approved" && loan.lender_id === userId)
     return <DisburseCard bundle={bundle} onDone={onDone} />;
-  if (role === "borrower" && loan.status === "disbursed") return <RepayCard bundle={bundle} onDone={onDone} />;
+  // Borrower repayments happen through the EMI schedule / checkout (components/app/EmiCard).
+  if (role === "borrower" && loan.status === "disbursed") return null;
   return <StatusCard bundle={bundle} role={role} />;
 }
 
@@ -197,74 +198,6 @@ function DisburseCard({ bundle, onDone }: { bundle: LoanBundle; onDone: () => vo
   );
 }
 
-function RepayCard({ bundle, onDone }: { bundle: LoanBundle; onDone: () => void }) {
-  const { loan } = bundle;
-  const outstanding = Number(loan.total_due) - Number(loan.repaid);
-  const emiAmount = Math.min(outstanding, Math.ceil(Number(loan.total_due) / loan.tenure_months));
-  const [amount, setAmount] = useState(String(emiAmount));
-  const { balance, refresh } = useBalance();
-  const { busy, error, run } = useBusy();
-  const topUp = useBusy();
-
-  return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          <Coins className="size-4 text-ocean" /> Make a repayment
-        </span>
-      }
-      subtitle="Demo credits only. The contract rejects zero, over-payment and payments on closed loans."
-    >
-      <div className="flex items-center justify-between rounded-xl bg-paper px-4 py-3 text-sm">
-        <span className="text-ink/55">Your demo wallet</span>
-        <span className="font-black text-ink">{balance === null ? "…" : inr(balance)}</span>
-      </div>
-      <div className="mt-4 flex gap-2">
-        <input className="field" type="number" min={0} value={amount} onChange={e => setAmount(e.target.value)} />
-        <button className="btn-line shrink-0" type="button" onClick={() => setAmount(String(emiAmount))}>
-          EMI
-        </button>
-        <button className="btn-line shrink-0" type="button" onClick={() => setAmount(String(outstanding))}>
-          Full
-        </button>
-      </div>
-      {(error || topUp.error) && (
-        <div className="mt-4">
-          <ErrorNote>{error || topUp.error}</ErrorNote>
-        </div>
-      )}
-      <button
-        className="btn-main mt-4 w-full"
-        disabled={busy}
-        onClick={() =>
-          run(() => api.loans.repay(loan.id, Number(amount)), "Repayment recorded").then(ok => {
-            if (ok) {
-              onDone();
-              refresh();
-            }
-          })
-        }
-      >
-        {busy ? <Loader2 className="size-4 animate-spin" /> : <BadgeCheck className="size-4" />} Pay{" "}
-        {inr(Number(amount))}
-      </button>
-      <button
-        className="mt-2 w-full text-xs font-bold text-ocean hover:underline disabled:opacity-50"
-        disabled={topUp.busy}
-        onClick={() =>
-          topUp
-            .run(() => api.wallet.topUp(), "Added ₹10,000 demo credits")
-            .then(ok => {
-              if (ok) refresh();
-            })
-        }
-      >
-        {topUp.busy ? "Minting demo credits on-chain…" : "Need more? Get ₹10,000 demo credits"}
-      </button>
-    </Card>
-  );
-}
-
 function StatusCard({ bundle, role }: { bundle: LoanBundle; role: Role }) {
   const { loan } = bundle;
   const text: Record<string, string> = {
@@ -284,7 +217,7 @@ function StatusCard({ bundle, role }: { bundle: LoanBundle; role: Role }) {
   return (
     <Card>
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef0ff] text-ocean">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ocean/10 text-ocean">
           {loan.status === "closed" ? <BadgeCheck className="size-5" /> : <Hourglass className="size-5" />}
         </span>
         <p className="pt-2 text-sm font-semibold text-ink/75">{text[loan.status]}</p>

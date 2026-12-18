@@ -19,9 +19,9 @@ export const ScaffoldEthAppWithProviders = ({ children }: { children: React.Reac
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
           avatar={BlockieAvatar}
-          theme={lightTheme({ accentColor: "#4f5bd5", borderRadius: "medium" })}
+          theme={lightTheme({ accentColor: "#f2a65a", borderRadius: "medium" })}
         >
-          <ProgressBar height="3px" color="#6a82fb" options={{ showSpinner: false }} />
+          <ProgressBar height="3px" color="#ffd39a" options={{ showSpinner: false }} />
           {children}
           <Toaster />
         </RainbowKitProvider>

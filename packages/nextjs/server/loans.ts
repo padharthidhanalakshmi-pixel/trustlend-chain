@@ -1,15 +1,18 @@
 import { after } from "next/server";
 import { buildAgreementPdf } from "./agreement";
 import { ContractRevert, partyId, simulate } from "./chain";
-import { emailLayout, sendEmail } from "./email";
+import { applicantFor, creditHistory, hasOverdue, limitInUse, paymentsByLoan, reviewLimitAfterClose } from "./credit";
+import { mailUser } from "./email";
 import { explain } from "./explain";
 import { HttpError } from "./http";
 import { ensureParty } from "./identity";
 import { appendEvent, canonical, logCall, syncLoan } from "./ledger";
+import { pushNotice, pushToRole } from "./notifications";
 import { pinFile } from "./pinata";
 import { displayName } from "./roles";
 import { createAdminClient } from "./supabaseAdmin";
 import { MODEL, predict, suggestedRateBps } from "@/lib/risk";
+import { chainTerms, tenureByCode, totalDue as totalDueFor } from "@/lib/tenure";
 import type { Applicant, Loan, LoanProduct, Profile, RiskResult } from "@/types/app";
 import { createHash } from "node:crypto";
 import "server-only";
@@ -81,10 +84,10 @@ async function chainReady(loan: Loan) {
 
 const background = (loanId: string) => after(() => syncLoan(loanId).catch(console.error));
 
-async function notify(userId: string, subject: string, body: string) {
-  const { data } = await db().from("profiles").select("email").eq("id", userId).single();
-  if (!data?.email || data.email.endsWith(".test")) return;
-  after(() => sendEmail({ to: data.email, subject, html: emailLayout(subject, body) }).catch(console.error));
+/** In-app notice + email (sent after the response so the action stays fast). */
+async function notify(userId: string, subject: string, body: string, href?: string) {
+  await pushNotice(userId, { kind: "loan", title: subject, body: body.replace(/<[^>]+>/g, ""), href });
+  after(() => mailUser(userId, subject, body, href ? { label: "Open in TrustLend", href } : undefined));
 }
 
 // ───────────── borrower: apply ─────────────
@@ -101,26 +104,42 @@ const RANGES: Record<keyof Applicant, [number, number]> = {
 
 export async function applyForLoan(
   profile: Profile,
-  input: { product_id: string; amount: number; tenure_months: number; purpose?: string; applicant: Applicant },
+  input: {
+    product_id: string;
+    amount: number;
+    tenure?: string; // "7d" | "15d" | "1m" | … (see lib/tenure.ts)
+    tenure_months?: number;
+    purpose?: string;
+    applicant?: Applicant;
+  },
 ) {
+  if (profile.kyc_status !== "verified")
+    throw new HttpError(403, "Complete identity verification (KYC) before borrowing.");
   const { data: product } = await db().from("loan_products").select("*").eq("id", input.product_id).maybeSingle();
   const p = product as LoanProduct | null;
   if (!p?.active) throw new HttpError(400, "Choose an active loan product.");
   const amount = Math.round(Number(input.amount));
-  const tenure = Math.round(Number(input.tenure_months));
+  const option = input.tenure ? tenureByCode(input.tenure) : undefined;
+  if (input.tenure && !option) throw new HttpError(400, "Choose a repayment period.");
+  const tenureDays = option?.days ?? null;
+  const tenure = option ? (option.months ?? 1) : Math.round(Number(input.tenure_months));
   if (!(amount >= p.min_amount && amount <= p.max_amount))
     throw new HttpError(400, `Amount must be between ₹${p.min_amount} and ₹${p.max_amount} for ${p.name}.`);
   if (!(tenure >= 1 && tenure <= p.max_tenure)) throw new HttpError(400, `Tenure must be 1–${p.max_tenure} months.`);
 
-  const applicant = {} as Applicant;
-  for (const [k, [lo, hi]] of Object.entries(RANGES) as [keyof Applicant, [number, number]][]) {
-    const v = Number(input.applicant?.[k]);
-    if (!Number.isFinite(v) || v < lo || v > hi)
-      throw new HttpError(400, `${k.replace(/_/g, " ")} must be ${lo}–${hi}.`);
-    applicant[k] = v;
-  }
-  if (applicant.existing_emi >= applicant.monthly_income)
-    throw new HttpError(400, "Existing EMIs must be lower than monthly income.");
+  // The model's inputs come from the verified profile plus the repayment history observed on the platform.
+  const history = await creditHistory(profile.id);
+  const applicant = applicantFor(profile, history);
+  for (const [k, [lo, hi]] of Object.entries(RANGES) as [keyof Applicant, [number, number]][])
+    applicant[k] = Math.min(hi, Math.max(lo, applicant[k]));
+  if (hasOverdue(history.loans, await paymentsByLoan(profile.id)))
+    throw new HttpError(403, "You have an overdue EMI. Pay it first to borrow again.");
+  const available = Number(profile.credit_limit ?? 0) - limitInUse(history.loans);
+  if (amount > available)
+    throw new HttpError(
+      400,
+      `That's more than your available limit of ₹${Math.max(0, available).toLocaleString("en-IN")}.`,
+    );
 
   await ensureParty(profile);
   await guard(null, profile, "applyLoan", [partyId(profile.id), BigInt(amount), tenure, DRY_RUN_HASH], {
@@ -147,6 +166,7 @@ export async function applyForLoan(
       product_id: p.id,
       amount,
       tenure_months: tenure,
+      tenure_days: tenureDays,
       purpose: input.purpose?.slice(0, 200) || null,
       applicant,
       risk,
@@ -160,7 +180,7 @@ export async function applyForLoan(
   await appendEvent(
     loan.id,
     "applied",
-    { ref: loan.ref, amount, tenure_months: tenure, product: p.name, applicant },
+    { ref: loan.ref, amount, tenure_months: tenure, tenure_days: tenureDays, product: p.name, applicant },
     actor,
   );
   await appendEvent(
@@ -176,6 +196,18 @@ export async function applyForLoan(
     },
     { id: "00000000-0000-0000-0000-000000000000", role: "ai-model" },
   );
+  await notify(
+    profile.id,
+    `Application ${loan.ref} received`,
+    `We received your application for <b>₹${amount.toLocaleString("en-IN")}</b>. Our AI model scored it <b>${r.category} risk</b> (score ${r.score}) and it is now with a lender for a decision.`,
+    `/loans/${loan.id}`,
+  );
+  await pushToRole("lender", {
+    kind: "loan",
+    title: `New application ${loan.ref}`,
+    body: `₹${amount.toLocaleString("en-IN")} · ${p.name} · AI risk ${r.category} (score ${r.score}). Waiting for a decision.`,
+    href: `/loans/${loan.id}`,
+  });
   background(loan.id);
   return loan as Loan;
 }
@@ -213,6 +245,7 @@ export async function decide(
       loan.borrower_id,
       `Update on loan ${loan.ref}`,
       `Your application was not approved. Reason: ${escape(reason)}`,
+      `/loans/${loan.id}`,
     );
     background(loan.id);
     return getLoan(loan.id);
@@ -220,12 +253,14 @@ export async function decide(
 
   const rate = Math.round(Number(input.rate_bps ?? loan.risk?.suggested_rate_bps ?? 1200));
   if (!(rate >= 0 && rate <= 3600)) throw new HttpError(400, "Interest rate must be 0–36%.");
-  await guard(loan.id, profile, "approveLoan", [chainId, partyId(profile.id), rate, DRY_RUN_HASH], {
+  // Short (days) loans go on-chain as one period with the annual rate pro-rated, so totals always match.
+  const chainRate = chainTerms(rate, loan).rateBps;
+  await guard(loan.id, profile, "approveLoan", [chainId, partyId(profile.id), chainRate, DRY_RUN_HASH], {
     rate_bps: rate,
     reason,
   });
 
-  const totalDue = loan.amount + Math.floor((loan.amount * rate * loan.tenure_months) / (12 * 10_000)); // same as contract
+  const totalDue = totalDueFor(Number(loan.amount), rate, loan); // same formula as the contract
   await db()
     .from("loans")
     .update({
@@ -240,7 +275,7 @@ export async function decide(
   const approved = await appendEvent(
     loan.id,
     "approved",
-    { lender_id: profile.id, rate_bps: rate, total_due: totalDue, reason },
+    { lender_id: profile.id, rate_bps: rate, chain_rate_bps: chainRate, total_due: totalDue, reason },
     actor,
   );
 
@@ -277,6 +312,7 @@ export async function decide(
     loan.borrower_id,
     `Loan ${loan.ref} approved`,
     `Your loan of ₹${loan.amount.toLocaleString("en-IN")} was approved at ${(rate / 100).toFixed(2)}% p.a. The agreement is stored on IPFS (CID ${pinned.cid}).`,
+    `/loans/${loan.id}`,
   );
   background(loan.id);
   return getLoan(loan.id);
@@ -289,7 +325,17 @@ export async function disburse(profile: Profile, loanId: string) {
   if (loan.lender_id !== profile.id) throw new HttpError(403, "Only the approving lender can disburse this loan.");
   loan = await chainReady(loan);
   await guard(loan.id, profile, "disburse", [BigInt(loan.chain_loan_id!), partyId(profile.id), DRY_RUN_HASH], {});
-  await db().from("loans").update({ status: "disbursed", updated_at: new Date().toISOString() }).eq("id", loan.id);
+  const now = new Date().toISOString();
+  await db().from("loans").update({ status: "disbursed", disbursed_at: now, updated_at: now }).eq("id", loan.id);
+  await db().from("payments").insert({
+    user_id: loan.borrower_id,
+    loan_id: loan.id,
+    kind: "disbursal",
+    direction: "in",
+    amount: loan.amount,
+    method: "wallet",
+    method_detail: "Credited to TrustLend balance",
+  });
   await appendEvent(
     loan.id,
     "disbursed",
@@ -300,6 +346,7 @@ export async function disburse(profile: Profile, loanId: string) {
     loan.borrower_id,
     `Loan ${loan.ref} disbursed`,
     `₹${loan.amount.toLocaleString("en-IN")} in demo credits has been disbursed to your TrustLend wallet.`,
+    `/loans/${loan.id}`,
   );
   background(loan.id);
   return getLoan(loan.id);
@@ -307,14 +354,22 @@ export async function disburse(profile: Profile, loanId: string) {
 
 // ───────────── borrower: repay ─────────────
 
-export async function repay(profile: Profile, loanId: string, rawAmount: number) {
+export async function repay(
+  profile: Profile,
+  loanId: string,
+  rawAmount: number,
+  /** Credits for this payment were just broadcast and aren't mined yet: skip the dry-run (it would see no balance).
+   * The contract still enforces the repayment when the queued transaction runs. */
+  opts: { funded?: boolean } = {},
+) {
   let loan = await getLoan(loanId);
   if (loan.borrower_id !== profile.id) throw new HttpError(403, "Only the borrower can repay this loan.");
   const amount = Math.round(Number(rawAmount));
   loan = await chainReady(loan);
-  await guard(loan.id, profile, "repay", [BigInt(loan.chain_loan_id!), BigInt(Math.max(amount, 0)), DRY_RUN_HASH], {
-    amount,
-  });
+  if (!(amount > 0)) throw new HttpError(400, "Enter an amount.");
+  if (amount > Number(loan.total_due) - Number(loan.repaid)) throw new HttpError(400, "That is more than you owe.");
+  if (!opts.funded)
+    await guard(loan.id, profile, "repay", [BigInt(loan.chain_loan_id!), BigInt(amount), DRY_RUN_HASH], { amount });
 
   const repaid = Number(loan.repaid) + amount;
   const outstanding = Number(loan.total_due) - repaid;
@@ -328,6 +383,7 @@ export async function repay(profile: Profile, loanId: string, rawAmount: number)
     { amount, repaid_total: repaid, outstanding },
     { id: profile.id, role: profile.role },
   );
+  if (outstanding === 0) await reviewLimitAfterClose(profile.id, loan.id);
   background(loan.id);
   return getLoan(loan.id);
 }

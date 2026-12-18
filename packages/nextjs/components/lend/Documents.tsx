@@ -81,7 +81,7 @@ export default function Documents({ bundle, role, onDone }: { bundle: LoanBundle
             return (
               <li key={d.id} className="rounded-2xl p-3 ring-1 ring-mist">
                 <div className="flex items-start gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef0ff] text-ocean">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ocean/10 text-ocean">
                     <FileText className="size-5" />
                   </span>
                   <div className="min-w-0 flex-1">

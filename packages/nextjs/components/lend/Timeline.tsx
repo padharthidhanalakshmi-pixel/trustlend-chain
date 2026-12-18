@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { LoanBundle } from "./LoanDetail";
 import { Card, ErrorNote, dateTime, shortHash } from "./ui";
 import { api } from "@/lib/api";
+import { tenureLabel } from "@/lib/tenure";
 import { explorerTxUrl } from "@/lib/utils";
 import type { LedgerKind, LedgerVerification, Role } from "@/types/app";
 import {
@@ -33,7 +34,7 @@ function summary(kind: LedgerKind, p: Record<string, unknown>) {
   const n = (v: unknown) => `₹${Number(v).toLocaleString("en-IN")}`;
   switch (kind) {
     case "applied":
-      return `${n(p.amount)} for ${p.tenure_months} months`;
+      return `${n(p.amount)} for ${tenureLabel({ tenure_months: Number(p.tenure_months), tenure_days: p.tenure_days as number | null })}`;
     case "risk_assessed":
       return `${p.category} risk · score ${p.score} · PD ${(Number(p.pd) * 100).toFixed(1)}%`;
     case "approved":
@@ -144,7 +145,7 @@ export default function Timeline({ bundle, role, onChange }: { bundle: LoanBundl
                 {c ? c.ok ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" /> : e.seq}
               </span>
               <div
-                className={`min-w-0 flex-1 rounded-2xl p-3 ring-1 ${c && !c.ok ? "bg-red-50/60 ring-red-200" : "bg-white ring-mist"}`}
+                className={`min-w-0 flex-1 rounded-2xl p-3 ring-1 ${c && !c.ok ? "bg-red-50/60 ring-red-200" : "bg-surface ring-mist"}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-extrabold text-ink">{LABEL[e.kind]}</p>

@@ -6,7 +6,7 @@ import { Card, Empty, ErrorNote, dateTime, inr, shortHash } from "./ui";
 import { RoleChip } from "@/components/dashboard/Sidebar";
 import { api } from "@/lib/api";
 import { explorerAddressUrl, explorerTxUrl } from "@/lib/utils";
-import type { LoanProduct, Role } from "@/types/app";
+import type { LoanProduct, Profile, Role } from "@/types/app";
 import { CheckCircle2, ExternalLink, Loader2, Plus, Save, XCircle } from "lucide-react";
 import { notification } from "~~/utils/scaffold-eth";
 
@@ -27,9 +27,14 @@ function useLoad<T>(fn: () => Promise<T>) {
 }
 
 // ───────────── users ─────────────
+type UserRow = Profile & { created_at: string; kyc_status?: string; credit_limit?: number | null; blocked?: boolean };
+
 export function UsersAdmin() {
   const { data, error, load } = useLoad(api.admin.users);
   const [busy, setBusy] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | Role | "blocked">("all");
+
   async function setRole(id: string, role: Role) {
     setBusy(id);
     try {
@@ -43,30 +48,63 @@ export function UsersAdmin() {
     }
   }
   if (error) return <ErrorNote>{error}</ErrorNote>;
+  const rows = ((data ?? []) as UserRow[]).filter(
+    u =>
+      (filter === "all" || (filter === "blocked" ? u.blocked : u.role === filter)) &&
+      `${u.full_name ?? ""} ${u.email ?? ""}`.toLowerCase().includes(q.toLowerCase()),
+  );
   return (
     <Card
       title={`${data?.length ?? "…"} users`}
-      subtitle="Changing a role updates page access, API access and the on-chain role registry."
+      subtitle="Open a user to see their details and loans, change their role, or block the account."
+      action={
+        <input
+          className="field !w-56 !py-1.5"
+          placeholder="Search name or email"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+        />
+      }
     >
+      <div className="mb-4 flex flex-wrap gap-2">
+        {(["all", "borrower", "lender", "admin", "auditor", "blocked"] as const).map(f => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`rounded-full px-3 py-1 text-xs font-bold capitalize ring-1 ${filter === f ? "bg-ocean/15 text-ocean ring-ocean" : "text-ink/55 ring-mist"}`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
       {!data ? (
         <Loader2 className="mx-auto size-5 animate-spin text-ink/40" />
+      ) : rows.length === 0 ? (
+        <Empty>No users match.</Empty>
       ) : (
         <ul className="divide-y divide-mist/70">
-          {data.map(u => (
+          {rows.map(u => (
             <li key={u.id} className="flex flex-wrap items-center gap-3 py-3">
               <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-ocean to-steel text-sm font-bold uppercase text-white">
                 {(u.full_name || u.email || "?").charAt(0)}
               </span>
-              <div className="min-w-40 flex-1">
+              <Link href={`/admin/users/${u.id}`} className="min-w-40 flex-1 hover:underline">
                 <p className="text-sm font-bold text-ink">{u.full_name || "—"}</p>
                 <p className="text-xs text-ink/45">{u.email}</p>
-              </div>
+              </Link>
               <RoleChip role={u.role} />
-              <span className={`text-xs font-semibold ${u.onchain_registered ? "text-emerald-600" : "text-ink/40"}`}>
-                {u.onchain_registered ? "on-chain ✓" : "not on-chain yet"}
-              </span>
+              {u.blocked ? (
+                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-700">
+                  Blocked
+                </span>
+              ) : u.role === "borrower" ? (
+                <span className="text-xs text-ink/50">
+                  KYC {u.kyc_status ?? "none"}
+                  {u.credit_limit ? ` · limit ${inr(Number(u.credit_limit))}` : ""}
+                </span>
+              ) : null}
               <select
-                className="field !w-36 !py-1.5"
+                className="field !w-32 !py-1.5"
                 value={u.role}
                 disabled={busy === u.id}
                 onChange={e => setRole(u.id, e.target.value as Role)}
@@ -77,6 +115,9 @@ export function UsersAdmin() {
                   </option>
                 ))}
               </select>
+              <Link href={`/admin/users/${u.id}`} className="btn-line !px-3 !py-1.5 text-xs">
+                View
+              </Link>
             </li>
           ))}
         </ul>

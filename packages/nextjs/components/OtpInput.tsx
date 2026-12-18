@@ -70,7 +70,7 @@ export default function OtpInput({
             } else if (e.key === "ArrowLeft") refs.current[i - 1]?.focus();
             else if (e.key === "ArrowRight") refs.current[i + 1]?.focus();
           }}
-          className={`size-12 rounded-xl border bg-white text-center font-mono text-xl font-bold text-navy outline-none transition sm:size-14 sm:text-2xl ${
+          className={`size-12 rounded-xl border bg-surface text-center font-mono text-xl font-bold text-navy outline-none transition sm:size-14 sm:text-2xl ${
             invalid
               ? "border-red-300 bg-red-50/50"
               : d

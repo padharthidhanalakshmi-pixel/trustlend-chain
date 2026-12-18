@@ -77,7 +77,7 @@ export default function IdentityView() {
     <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
       <div className="space-y-6">
         {/* ID card */}
-        <div className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#4f5bd5,#6a82fb_55%,#9fb0ff)] p-6 text-white shadow-[0_30px_70px_rgb(20_28_100/0.24)]">
+        <div className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#3a2414,#7a3f26_55%,#e07a6a)] p-6 text-white shadow-[0_30px_70px_rgb(0_0_0/0.24)]">
           <div aria-hidden className="absolute -right-16 -top-16 size-56 rounded-full bg-white/20 blur-[60px]" />
           <div className="relative flex items-start justify-between">
             <div>
@@ -139,7 +139,7 @@ export default function IdentityView() {
           {error && <ErrorNote>{error}</ErrorNote>}
           {cred ? (
             <>
-              <pre className="max-h-72 overflow-auto rounded-xl bg-[#16142f] p-4 text-[11px] leading-relaxed text-[#c7d2fe]">
+              <pre className="max-h-72 overflow-auto rounded-xl bg-black/40 ring-1 ring-mist p-4 text-[11px] leading-relaxed text-ocean/80">
                 {json}
               </pre>
               <div className="mt-3 flex flex-wrap gap-2">

@@ -7,11 +7,23 @@ import ContractConsole from "./ContractConsole";
 import Documents from "./Documents";
 import Timeline from "./Timeline";
 import { Card, ErrorNote, FactorBars, RiskBadge, ScoreGauge, StatusBadge, dateTime, inr, shortHash } from "./ui";
+import CreditReport from "@/components/app/CreditReport";
+import EmiCard from "@/components/app/EmiCard";
+import { PanelSkeleton } from "@/components/app/Loaders";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { api } from "@/lib/api";
-import type { ContractCall, DocumentRow, LedgerEvent, Loan, Role } from "@/types/app";
-import { ArrowLeft, BrainCircuit, Check, ChevronDown, Loader2 } from "lucide-react";
+import { instalments, tenureLabel } from "@/lib/tenure";
+import type { ContractCall, DocumentRow, Installment, LedgerEvent, Loan, Payment, Role } from "@/types/app";
+import { ArrowLeft, BrainCircuit, Check, ChevronDown } from "lucide-react";
 
-export type LoanBundle = { loan: Loan; events: LedgerEvent[]; documents: DocumentRow[]; calls: ContractCall[] };
+export type LoanBundle = {
+  loan: Loan;
+  events: LedgerEvent[];
+  documents: DocumentRow[];
+  calls: ContractCall[];
+  payments?: Payment[];
+  schedule?: Installment[];
+};
 
 const STAGES = [
   { key: "applied", label: "Applied" },
@@ -22,8 +34,18 @@ const STAGES = [
   { key: "closed", label: "Repaid" },
 ];
 
-export default function LoanDetail({ id, role, userId }: { id: string; role: Role; userId: string }) {
-  const [data, setData] = useState<LoanBundle | null>(null);
+export default function LoanDetail({
+  id,
+  role,
+  userId,
+  initial,
+}: {
+  id: string;
+  role: Role;
+  userId: string;
+  initial?: LoanBundle;
+}) {
+  const [data, setData] = useState<LoanBundle | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const syncing = useRef(false);
 
@@ -39,6 +61,7 @@ export default function LoanDetail({ id, role, userId }: { id: string; role: Rol
   useEffect(() => {
     load();
   }, [load]);
+  useAutoRefresh(load);
 
   // While events are still being anchored, nudge the sync and poll.
   const pending = data?.events.some(e => e.onchain_status === "pending" || e.onchain_status === "sending");
@@ -59,12 +82,7 @@ export default function LoanDetail({ id, role, userId }: { id: string; role: Rol
   }, [pending, id, load]);
 
   if (error && !data) return <ErrorNote>{error}</ErrorNote>;
-  if (!data)
-    return (
-      <div className="grid place-items-center py-24 text-ink/40">
-        <Loader2 className="size-6 animate-spin" />
-      </div>
-    );
+  if (!data) return <PanelSkeleton rows={5} />;
 
   const { loan, events } = data;
   const kinds = new Set(events.map(e => e.kind));
@@ -90,7 +108,7 @@ export default function LoanDetail({ id, role, userId }: { id: string; role: Rol
             <p className="font-mono text-sm font-bold text-ocean">{loan.ref}</p>
             <h1 className="mt-1 text-3xl font-black tracking-tight text-ink">{inr(loan.amount)}</h1>
             <p className="mt-1 text-sm text-ink/55">
-              {loan.product?.name} · {loan.tenure_months} months · {loan.borrower?.full_name || loan.borrower?.email}
+              {loan.product?.name} · {tenureLabel(loan)} · {loan.borrower?.full_name || loan.borrower?.email}
               {loan.purpose ? ` · ${loan.purpose}` : ""}
             </p>
           </div>
@@ -140,6 +158,16 @@ export default function LoanDetail({ id, role, userId }: { id: string; role: Rol
         <div className="space-y-6">
           <ActionPanel bundle={data} role={role} userId={userId} onDone={load} />
 
+          {role === "borrower" && data.schedule && data.schedule.length > 0 && (
+            <EmiCard loan={loan} schedule={data.schedule} canPay={loan.status === "disbursed"} onPaid={load} />
+          )}
+
+          {role !== "borrower" && (
+            <Card title="Applicant history" subtitle="Repayment record on TrustLend — used by the AI model">
+              <CreditReport userId={loan.borrower_id} compact />
+            </Card>
+          )}
+
           {loan.total_due !== null && loan.status !== "rejected" && (
             <Card
               title="Repayment"
@@ -157,7 +185,9 @@ export default function LoanDetail({ id, role, userId }: { id: string; role: Rol
                 />
               </div>
               <p className="mt-2 text-xs text-ink/50">
-                EMI {inr(Number(loan.total_due) / loan.tenure_months)} × {loan.tenure_months} months
+                {instalments(loan) === 1
+                  ? `One repayment of ${inr(Number(loan.total_due))}`
+                  : `EMI ${inr(Number(loan.total_due) / instalments(loan))} × ${instalments(loan)} months`}
                 {loan.decision_reason ? ` · Lender note: “${loan.decision_reason}”` : ""}
               </p>
             </Card>
@@ -169,7 +199,8 @@ export default function LoanDetail({ id, role, userId }: { id: string; role: Rol
 
         <div className="space-y-6">
           <Timeline bundle={data} role={role} onChange={load} />
-          <ContractConsole bundle={data} onDone={load} />
+          {/* Rule-violation tests are for auditors and admins; customers and lenders never see them. */}
+          {(role === "auditor" || role === "admin") && <ContractConsole bundle={data} onDone={load} />}
         </div>
       </div>
     </div>
@@ -214,10 +245,10 @@ function RiskCard({ loan }: { loan: Loan }) {
       </p>
       <FactorBars factors={r.factors} />
       <button onClick={() => setOpen(o => !o)} className="mt-4 flex items-center gap-1 text-xs font-bold text-ocean">
-        <ChevronDown className={`size-3.5 transition ${open ? "rotate-180" : ""}`} /> Sample input sent to the model
+        <ChevronDown className={`size-3.5 transition ${open ? "rotate-180" : ""}`} /> Inputs used by the model
       </button>
       {open && (
-        <pre className="mt-2 overflow-x-auto rounded-xl bg-[#16142f] p-4 text-[11px] leading-relaxed text-[#c7d2fe]">
+        <pre className="mt-2 overflow-x-auto rounded-xl bg-black/40 ring-1 ring-mist p-4 text-[11px] leading-relaxed text-ocean/80">
           {JSON.stringify({ amount: loan.amount, tenure_months: loan.tenure_months, ...loan.applicant }, null, 2)}
         </pre>
       )}
