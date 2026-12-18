@@ -121,7 +121,7 @@ export function StoryRisk() {
 }
 
 const EVENTS = [
-  "Priya verified with demo ID",
+  "Priya verified with demo PAN",
   "Loan application submitted",
   "AI risk scored: low",
   "Lender approved ₹3,00,000",

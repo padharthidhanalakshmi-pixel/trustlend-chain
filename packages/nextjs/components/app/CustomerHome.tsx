@@ -371,7 +371,7 @@ function KycBanner({ status, name }: { status: string; name: string }) {
         <div className="mt-8 grid grid-cols-3 gap-3 text-left">
           {[
             ["1", "Personal details", "Name, mobile, city"],
-            ["2", "Identity", "Demo ID + document"],
+            ["2", "Identity", "PAN (demo) + document"],
             ["3", "Finances", "Income & repayments"],
           ].map(([n, t, d]) => (
             <div key={n} className="rounded-2xl bg-paper p-3 ring-1 ring-mist">

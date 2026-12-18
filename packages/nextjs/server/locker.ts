@@ -10,7 +10,7 @@ import "server-only";
 /**
  * DigiLocker (demo) + synthetic credit bureau.
  *
- * KYC step 1: the customer types a demo ID (DEMO + 8 digits) with their name, date of birth and city and taps
+ * KYC step 1: the customer types a demo PAN (DEMO + 8 digits) with their name, date of birth and city and taps
  * "Fetch details". The ID's digits pick one row of the model's own synthetic dataset (digits mod 400 →
  * server/bureau.json, sampled from ml/data/synthetic_loans.csv): that row is their income and credit history,
  * locked from then on. The ID is now claimed by this customer and nobody else can use it.
@@ -45,7 +45,7 @@ type LockerRow = {
 
 export type LockerCheck = { label: string; ok: boolean; detail: string };
 
-/** The bureau row for a demo ID: its 8 digits mod the number of rows. Same ID → same record, always. */
+/** The bureau row for a demo PAN: its 8 digits mod the number of rows. Same ID → same record, always. */
 function bureauRow(docNumber: string) {
   return Number(docNumber.slice(4)) % bureau.rows.length;
 }
@@ -94,8 +94,8 @@ async function buildPdf(r: { doc_number: string; full_name: string; dob: string;
   // fixed metadata so the same record always renders to the same bytes
   pdf.setCreationDate(fixed);
   pdf.setModificationDate(fixed);
-  pdf.setTitle(`Sample ID ${r.doc_number}`);
-  pdf.setSubject("DigiLocker (demo) sample identity document — not a government document");
+  pdf.setTitle(`Sample PAN ${r.doc_number}`);
+  pdf.setSubject("DigiLocker (demo) sample PAN card — not a government document");
   pdf.setProducer("TrustLend demo issuer");
   pdf.setCreator("TrustLend");
   const page = pdf.addPage([420, 270]);
@@ -129,7 +129,7 @@ async function buildPdf(r: { doc_number: string; full_name: string; dob: string;
     y -= 38;
   };
   row("Name", r.full_name, bold, 13);
-  row("Demo ID number", r.doc_number.replace(/^(DEMO)(\d{4})(\d{4})$/, "$1 $2 $3"), mono);
+  row("PAN number (demo)", r.doc_number.replace(/^(DEMO)(\d{4})(\d{4})$/, "$1 $2 $3"), mono);
   page.drawText("DATE OF BIRTH", { x: 230, y: 170, size: 7, font: bold, color: MUTED });
   page.drawText(fmtDob(r.dob), { x: 230, y: 155, size: 12, font, color: INK });
   page.drawText("CITY", { x: 230, y: 132, size: 7, font: bold, color: MUTED });
@@ -161,7 +161,7 @@ async function getRow(userId: string) {
 }
 async function requireRow(userId: string) {
   const row = await getRow(userId);
-  if (!row) throw new HttpError(409, "Fetch your details first (demo ID, name, date of birth and city).");
+  if (!row) throw new HttpError(409, "Fetch your details first (demo PAN, name, date of birth and city).");
   return row;
 }
 
@@ -189,8 +189,8 @@ export async function lockerStatus(userId: string) {
 const REAL_ID = [/^\d{12}$/, /^[A-Z]{5}\d{4}[A-Z]$/];
 
 /**
- * "Fetch details". Claims the demo ID for this customer, locks the bureau record its digits point to, issues the
- * sealed ID card and (in the background) emails it. Fetching again returns the same locked record.
+ * "Fetch details". Claims the demo PAN for this customer, locks the bureau record its digits point to, issues the
+ * sealed PAN card and (in the background) emails it. Fetching again returns the same locked record.
  */
 export async function fetchDetails(
   userId: string,
@@ -198,9 +198,9 @@ export async function fetchDetails(
 ) {
   const id = clean(input.doc_number).toUpperCase().replace(/\s/g, "");
   if (REAL_ID.some(r => r.test(id)))
-    throw new HttpError(400, "That looks like a real Aadhaar/PAN. Use a demo ID: DEMO followed by 8 digits.");
+    throw new HttpError(400, "That looks like a real Aadhaar/PAN. Use a demo PAN: DEMO followed by 8 digits.");
   if (!/^DEMO\d{8}$/.test(id))
-    throw new HttpError(400, "Demo ID must be DEMO followed by 8 digits, e.g. DEMO12345678.");
+    throw new HttpError(400, "PAN (demo) must be DEMO followed by 8 digits, e.g. DEMO12345678.");
 
   const existing = await getRow(userId);
   if (existing) {
@@ -222,7 +222,7 @@ export async function fetchDetails(
     throw new HttpError(400, "Enter your city.");
 
   const { data: taken } = await db().from("locker_ids").select("user_id").eq("doc_number", id).maybeSingle();
-  if (taken) throw new HttpError(409, `${id} is already used by another account. Each demo ID works for one person.`);
+  if (taken) throw new HttpError(409, `${id} is already used by another account. Each demo PAN works for one person.`);
 
   const issued_at = new Date().toISOString();
   const bytes = await buildPdf({ doc_number: id, full_name: name, dob, issued_at, city });
@@ -245,7 +245,7 @@ export async function fetchDetails(
   const { error } = await db().from("locker_ids").insert(row);
   if (error) {
     if (error.code === "23505")
-      throw new HttpError(409, `${id} was just claimed by another account. Choose a different demo ID.`);
+      throw new HttpError(409, `${id} was just claimed by another account. Choose a different demo PAN.`);
     throw error;
   }
   return { ok: true as const, checks: fetchChecks(row, false), record: publicRecord(row), emailed: true };
@@ -271,25 +271,25 @@ function fetchChecks(row: LockerRow, again: boolean): LockerCheck[] {
       ok: true,
       detail: "Name, date of birth, city, income and credit history can't be changed now.",
     },
-    { label: "ID card issued", ok: true, detail: "DigiLocker (demo) sealed your card and is emailing it to you." },
+    { label: "PAN card issued", ok: true, detail: "DigiLocker (demo) sealed your card and is emailing it to you." },
   ];
 }
 
-/** Emails the sealed ID card. Returns false for demo/test addresses (they cannot receive mail). */
+/** Emails the sealed PAN card. Returns false for demo/test addresses (they cannot receive mail). */
 export async function emailLockerId(userId: string) {
   const row = await requireRow(userId);
   const { data } = await db().from("profiles").select("email").eq("id", userId).single();
   const to = data?.email as string | undefined;
   if (!to || /\.(test|demo)$/.test(to)) return { sent: false };
-  const body = `Your details were fetched and DigiLocker (demo) issued your sample ID card. It is attached.<br><br>
-    <b>Demo ID:</b> ${row.doc_number}<br><b>Name:</b> ${row.full_name}<br><b>City:</b> ${row.city}<br><br>
+  const body = `Your details were fetched and DigiLocker (demo) issued your sample PAN card. It is attached.<br><br>
+    <b>PAN (demo):</b> ${row.doc_number}<br><b>Name:</b> ${row.full_name}<br><b>City:</b> ${row.city}<br><br>
     Next, on <b>Verify identity</b>: choose <b>DigiLocker (demo)</b> and tap <b>Allow</b> (verified in minutes),
     or upload this exact PDF for manual review (up to 2–3 days). An edited PDF is rejected.<br><br>
     <span style="color:#a08c78;font-size:13px">Synthetic test data for a hackathon prototype — not a government document.</span>`;
   await sendEmail({
     to,
-    subject: `Your DigiLocker (demo) ID card · ${row.doc_number}`,
-    html: emailLayout("Your sample ID card", body, { label: "Continue verification", href: "/onboarding" }),
+    subject: `Your DigiLocker (demo) PAN card · ${row.doc_number}`,
+    html: emailLayout("Your sample PAN card", body, { label: "Continue verification", href: "/onboarding" }),
     attachments: [{ filename: fileName(row), content: Buffer.from(row.pdf, "base64"), contentType: "application/pdf" }],
   });
   await db().from("locker_ids").update({ emailed_at: new Date().toISOString() }).eq("user_id", userId);

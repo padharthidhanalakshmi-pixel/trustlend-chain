@@ -91,7 +91,7 @@ export default function KycQueue() {
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Box k="Demo ID" v={u.kyc?.id_number_masked ?? "—"} mono />
+              <Box k="PAN (demo)" v={u.kyc?.id_number_masked ?? "—"} mono />
               <Box k="Monthly income" v={inr(u.finance?.monthly_income)} />
               <Box k="Existing EMIs" v={inr(u.finance?.existing_emi)} />
               <Box k="Years employed" v={String(u.finance?.employment_years ?? "—")} />

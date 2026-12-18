@@ -41,7 +41,7 @@ export default async function DigiLockerConsent() {
             <li className="flex gap-3 rounded-xl bg-[#f3f5f9] p-3">
               <FileText className="mt-0.5 size-5 shrink-0 text-[#1d3b8b]" />
               <span>
-                <b className="block text-sm">Demo ID card</b>
+                <b className="block text-sm">PAN card (demo)</b>
                 <span className="font-mono text-xs text-[#5b6578]">{s.doc_number}</span>
               </span>
             </li>

@@ -79,7 +79,7 @@ export default async function Landing() {
             We know it&apos;s her. <em>Without</em> her Aadhaar.
           </h2>
           <p className="story-p">
-            Priya verifies with a <b>synthetic demo ID</b> — real Aadhaar and PAN numbers are refused. An admin reviews
+            Priya verifies with a <b>synthetic demo PAN</b> — real Aadhaar and PAN numbers are refused. An admin reviews
             her document, and the platform issues a <b>signed credential</b> whose hash is anchored on Ethereum.
           </p>
           <div className="mt-10 border-l border-ocean pl-5 font-mono text-[13px] leading-8 text-[#a89886]">

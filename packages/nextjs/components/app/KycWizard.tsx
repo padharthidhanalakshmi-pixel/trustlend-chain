@@ -31,8 +31,8 @@ const fmtDate = (d: string) =>
 
 /**
  * KYC in four steps:
- * 1. Details — the customer types a demo ID (DEMO + 8 digits), name, date of birth and city and taps Fetch:
- *    the ID's digits pick their synthetic credit-bureau record, everything is locked, and the ID card is emailed.
+ * 1. Details — the customer types a demo PAN (DEMO + 8 digits), name, date of birth and city and taps Fetch:
+ *    the ID's digits pick their synthetic credit-bureau record, everything is locked, and the PAN card is emailed.
  * 2. Verify — DigiLocker (demo): redirect to the consent page and Allow; or Manual: upload the emailed card,
  *    checked against the issued copy immediately.
  * 3. Finances — the fetched bureau record, read-only.
@@ -88,7 +88,7 @@ export default function KycWizard() {
       setMailNote(
         /\.(test|demo)$/.test(r.email)
           ? "Demo accounts can't receive email — use Download card."
-          : `Your ID card PDF is on its way to ${r.email}.`,
+          : `Your PAN card PDF is on its way to ${r.email}.`,
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -162,7 +162,7 @@ export default function KycWizard() {
       <div className="animate-fade-up">
         <h1 className="text-3xl font-black tracking-tight text-navy">Verify your identity</h1>
         <p className="mt-1 text-ink/55">
-          Enter your demo ID and details, fetch your record, then verify with DigiLocker (minutes) or manually (2–3
+          Enter your demo PAN and details, fetch your record, then verify with DigiLocker (minutes) or manually (2–3
           days).
         </p>
       </div>
@@ -204,13 +204,13 @@ export default function KycWizard() {
         {!loading && step === 0 && !record && (
           <>
             <Note>
-              Choose any demo ID in the format <b className="font-mono">DEMO</b> + 8 digits (e.g.{" "}
+              Choose any demo PAN in the format <b className="font-mono">DEMO</b> + 8 digits (e.g.{" "}
               <span className="font-mono">DEMO12345678</span>) and enter your details.{" "}
               <b>Never use a real Aadhaar or PAN.</b> Your income and credit history are fetched from the synthetic
               credit bureau for that ID, and can&apos;t be typed in.
             </Note>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Demo ID">
+              <Field label="PAN card number (demo)">
                 <input
                   className="field font-mono uppercase tracking-wider"
                   maxLength={12}
@@ -257,11 +257,11 @@ export default function KycWizard() {
           <>
             {fetchChecks && <AnimatedChecks checks={fetchChecks} />}
             <Locked>
-              Fetched and locked. Demo ID <b className="font-mono">{record.doc_number}</b> is linked to your account
+              Fetched and locked. PAN (demo) <b className="font-mono">{record.doc_number}</b> is linked to your account
               only.
             </Locked>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Value label="Demo ID" value={record.doc_number} mono />
+              <Value label="PAN card number (demo)" value={record.doc_number} mono />
               <Value label="Full name" value={record.full_name} />
               <Value label="Date of birth" value={fmtDate(record.dob)} />
               <Value label="City" value={record.city} />
@@ -285,7 +285,7 @@ export default function KycWizard() {
                 icon={<Zap className="size-5" />}
                 title="DigiLocker (demo)"
                 time="Verified in a few minutes"
-                text="Allow TrustLend to read your ID card directly from the issuer."
+                text="Allow TrustLend to read your PAN card directly from the issuer."
               />
               <MethodCard
                 active={method === "manual"}
@@ -293,15 +293,15 @@ export default function KycWizard() {
                 icon={<Clock className="size-5" />}
                 title="Manual review"
                 time="Up to 2–3 days"
-                text="Upload the ID card PDF we emailed you. An admin reviews it."
+                text="Upload the PAN card PDF we emailed you. An admin reviews it."
               />
             </div>
 
             {method === "digilocker" ? (
               consented ? (
                 <Locked>
-                  Access allowed on DigiLocker (demo). Your ID card will come straight from the issuer, so it can&apos;t
-                  be swapped or edited.
+                  Access allowed on DigiLocker (demo). Your PAN card will come straight from the issuer, so it
+                  can&apos;t be swapped or edited.
                 </Locked>
               ) : (
                 <>
@@ -317,13 +317,13 @@ export default function KycWizard() {
             ) : (
               <>
                 <Note>
-                  Upload the ID card PDF from your email. It is checked against the issued card right away: an edited or
-                  different file is rejected immediately.
+                  Upload the PAN card PDF from your email. It is checked against the issued card right away: an edited
+                  or different file is rejected immediately.
                 </Note>
                 <Upload
                   file={file}
                   accept="application/pdf"
-                  hint="Your DigiLocker (demo) ID card PDF"
+                  hint="Your DigiLocker (demo) PAN card PDF"
                   onChange={pickCard}
                 />
                 {checkingCard && (

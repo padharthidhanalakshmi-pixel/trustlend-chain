@@ -96,7 +96,7 @@ export default function UserDetailView({ id }: { id: string }) {
               ["KYC status", p.kyc_status ?? "none"],
               ["Mobile", p.phone ?? "—"],
               ["City", p.city ?? "—"],
-              ["Demo ID", kyc?.id_number_masked ?? "—"],
+              ["PAN (demo)", kyc?.id_number_masked ?? "—"],
             ]}
           />
           {kyc?.doc?.cid && (

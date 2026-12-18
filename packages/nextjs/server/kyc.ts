@@ -22,7 +22,7 @@ export const mac = (purpose: string, userId: string, value: string) =>
   createHmac("sha256", secret()).update(`${purpose}:${userId}:${value}`).digest("base64url");
 
 /**
- * Synthetic demo ID only: "DEMO" + 8 digits. Real Aadhaar / PAN formats are refused on purpose
+ * Synthetic demo PAN only: "DEMO" + 8 digits. Real Aadhaar / PAN formats are refused on purpose
  * (the platform must not collect real identity numbers).
  */
 const DEMO_ID = /^DEMO\d{8}$/;
@@ -67,10 +67,10 @@ export async function submitKyc(profile: Profile, form: FormData) {
   const method = form.get("method") === "digilocker" ? "digilocker" : "manual";
   if (!/^\d{4}$/.test(pin)) throw new HttpError(400, "Set a 4-digit payment PIN.");
   if (!DEMO_ID.test(idNumber) || REAL_LOOKING.some(r => r.test(idNumber)))
-    throw new HttpError(400, "Demo ID must be DEMO followed by 8 digits.");
+    throw new HttpError(400, "PAN (demo) must be DEMO followed by 8 digits.");
 
   const checks: LockerCheck[] = [
-    { label: "Demo ID linked to you", ok: true, detail: `${idNumber} · claimed by this account only.` },
+    { label: "PAN (demo) linked to you", ok: true, detail: `${idNumber} · claimed by this account only.` },
     { label: "Details fetched & locked", ok: true, detail: "Name, date of birth, city and bureau record are sealed." },
   ];
   let card: File;
@@ -80,7 +80,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
     if (!fresh) throw new HttpError(409, "Allow access on the DigiLocker (demo) page first.");
     const issued = issuedCard(rec);
     card = new File([new Uint8Array(issued.bytes)], issued.name, { type: "application/pdf" });
-    checks.push({ label: "DigiLocker consent", ok: true, detail: "You allowed TrustLend to read your ID card." });
+    checks.push({ label: "DigiLocker consent", ok: true, detail: "You allowed TrustLend to read your PAN card." });
     checks.push({
       label: "Card received from issuer",
       ok: true,
@@ -88,7 +88,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
     });
   } else {
     const upload = form.get("document");
-    if (!(upload instanceof File) || upload.size === 0) throw new HttpError(400, "Upload your ID card PDF.");
+    if (!(upload instanceof File) || upload.size === 0) throw new HttpError(400, "Upload your PAN card PDF.");
     if (upload.size > 5 * 1024 * 1024) throw new HttpError(400, "Document must be under 5 MB.");
     const result = await compareWithLocker(profile.id, new Uint8Array(await upload.arrayBuffer()));
     checks.push(...result.checks);
@@ -118,7 +118,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
     checks.push({ label: "Stored on IPFS", ok: true, detail: `CID ${pinned.cid.slice(0, 18)}…` });
   }
 
-  // One person, one account: the same demo ID or mobile cannot verify a second account.
+  // One person, one account: the same demo PAN or mobile cannot verify a second account.
   const idHash = createHmac("sha256", secret()).update(`kyc-id:${idNumber}`).digest("base64url");
   const phoneHash = createHmac("sha256", secret()).update(`phone:${phone}`).digest("base64url");
   const { data: clash } = await db()
@@ -193,7 +193,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
   notifyUser(
     profile,
     "We received your verification",
-    "Your details and sample ID document are pinned to IPFS and waiting for an admin to review them — manual review usually takes up to 2–3 days. We'll email you as soon as it's done.",
+    "Your details and sample PAN card are pinned to IPFS and waiting for an admin to review them — manual review usually takes up to 2–3 days. We'll email you as soon as it's done.",
   );
   await pushToRole("admin", {
     kind: "kyc",

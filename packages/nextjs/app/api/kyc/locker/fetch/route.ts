@@ -5,7 +5,7 @@ import { requireRole } from "@/server/roles";
 
 export const maxDuration = 60;
 
-// "Fetch details": claims the demo ID, locks the bureau record its digits point to and emails the sealed ID card.
+// "Fetch details": claims the demo PAN, locks the bureau record its digits point to and emails the sealed PAN card.
 export const POST = handler(async (req: Request) => {
   const { profile } = await requireRole("borrower");
   const result = await fetchDetails(profile.id, await req.json());
