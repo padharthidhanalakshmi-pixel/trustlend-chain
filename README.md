@@ -86,7 +86,18 @@ Retrain: `pip install scikit-learn pandas numpy && python ml/train.py` (rewrites
 
 ## Accounts & roles
 
-There are no shared demo passwords. Create accounts on the live site:
+**Demo accounts** (synthetic data only). On the login page, click a role under *Demo accounts* to fill these in, then type the captcha.
+
+| Role | Email | Password |
+|---|---|---|
+| Borrower | `borrower@trustlend.demo` | `TrustLend@2026` |
+| Lender | `lender@trustlend.demo` | `TrustLend@2026` |
+| Admin | `admin@trustlend.demo` | `TrustLend@2026` |
+| Auditor | `auditor@trustlend.demo` | `TrustLend@2026` |
+
+Recreate them any time: `cd packages/nextjs && npx tsx --env-file=.env.local scripts/seed-demo.ts`
+
+**Your own accounts:**
 
 1. **Sign up** at https://www.dhanadev.tech/signup and pick **Borrower** or **Lender** (email OTP or *Continue with Google*).
 2. **Admin** and **Auditor** are never self-assigned. The first admin is promoted from the server:

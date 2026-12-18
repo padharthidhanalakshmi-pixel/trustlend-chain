@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GoogleButton, { OrDivider } from "@/components/GoogleButton";
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/config";
 import { Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 
 /** Email + password login. (Signup lives in SignupForm, with email OTP verification.) */
@@ -140,6 +141,29 @@ export default function AuthForm() {
           {loading && <Loader2 className="size-4 animate-spin" />} Log in
         </button>
       </form>
+
+      <div className="mt-6 rounded-2xl bg-paper p-4 ring-1 ring-mist">
+        <p className="text-xs font-bold uppercase tracking-wider text-ink/50">Demo accounts — click to fill</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {DEMO_ACCOUNTS.map(a => (
+            <button
+              key={a.email}
+              type="button"
+              className="btn-line !py-2 text-xs"
+              onClick={() => {
+                setEmail(a.email);
+                setPassword(DEMO_PASSWORD);
+                setError(null);
+              }}
+            >
+              {a.role}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-ink/45">
+          Password <span className="font-mono font-semibold">{DEMO_PASSWORD}</span> · then type the captcha digits
+        </p>
+      </div>
 
       <p className="mt-8 text-center text-sm text-ink/55">
         Don&apos;t have an account?{" "}
