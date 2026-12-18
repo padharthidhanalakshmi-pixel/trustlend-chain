@@ -1,0 +1,156 @@
+{
+  "name": "TrustLend credit-risk model",
+  "type": "logistic_regression",
+  "version": "2026.12.18-0546",
+  "trained_at": "2026-12-18T05:46:59.427065+00:00",
+  "target": "probability the borrower defaults within the loan term (synthetic)",
+  "features": [
+    {
+      "key": "debt_to_income",
+      "label": "Debt-to-income ratio",
+      "unit": "ratio",
+      "mean": 0.40355753333333344,
+      "std": 0.2679647202710003,
+      "weight": 0.851566479931923
+    },
+    {
+      "key": "loan_to_income",
+      "label": "Loan amount vs. annual income",
+      "unit": "ratio",
+      "mean": 0.344342799999999,
+      "std": 0.2276109214215837,
+      "weight": 0.24965083700859098
+    },
+    {
+      "key": "on_time_ratio",
+      "label": "On-time repayment history",
+      "unit": "ratio",
+      "mean": 0.8474580000000002,
+      "std": 0.10502954405732179,
+      "weight": -0.5752181316197472
+    },
+    {
+      "key": "missed_payments_12m",
+      "label": "Missed payments (last 12 months)",
+      "unit": "count",
+      "mean": 1.378,
+      "std": 1.5167232223887714,
+      "weight": 0.49219329733683215
+    },
+    {
+      "key": "employment_years",
+      "label": "Years in current employment",
+      "unit": "years",
+      "mean": 5.98244444444445,
+      "std": 4.1740673771677,
+      "weight": -0.2556585694048345
+    },
+    {
+      "key": "credit_utilization",
+      "label": "Credit utilisation",
+      "unit": "ratio",
+      "mean": 0.42143177777777785,
+      "std": 0.2004829491534978,
+      "weight": 0.3400577451364368
+    },
+    {
+      "key": "savings_months",
+      "label": "Savings buffer (months of income)",
+      "unit": "months",
+      "mean": 3.4664222222222234,
+      "std": 2.8060797643599993,
+      "weight": -0.2790402165879289
+    },
+    {
+      "key": "tenure_months",
+      "label": "Loan tenure",
+      "unit": "months",
+      "mean": 26.433333333333334,
+      "std": 15.448718033833382,
+      "weight": 0.1279799922681071
+    },
+    {
+      "key": "log_income",
+      "label": "Monthly income (log scale)",
+      "unit": "log",
+      "mean": 10.455561704444507,
+      "std": 0.5469707074566705,
+      "weight": -0.2230687072212275
+    }
+  ],
+  "intercept": -1.9856023584426856,
+  "thresholds": {
+    "low_max": 0.15,
+    "medium_max": 0.35
+  },
+  "score": {
+    "min": 300,
+    "max": 900,
+    "formula": "round(900 - 600 * pd)"
+  },
+  "metrics": {
+    "dataset": {
+      "rows": 6000,
+      "train": 4500,
+      "test": 1500,
+      "default_rate": 0.1817,
+      "sha256": "e9c4732f692d8ac95f82808e3ddf783860b998a24d2e3434fffbe4da226afe28"
+    },
+    "logistic_regression": {
+      "auc": 0.8081,
+      "accuracy_at_0.5": 0.8533,
+      "brier": 0.1111,
+      "default_rate_by_category": {
+        "Low": 0.0729,
+        "Medium": 0.2344,
+        "High": 0.5714
+      },
+      "share_by_category": {
+        "Low": 0.6307,
+        "Medium": 0.2247,
+        "High": 0.1447
+      },
+      "confusion_matrix_at_0.5": [
+        [
+          1184,
+          44
+        ],
+        [
+          176,
+          96
+        ]
+      ]
+    },
+    "gradient_boosting_benchmark": {
+      "auc": 0.793,
+      "accuracy_at_0.5": 0.842,
+      "brier": 0.1179,
+      "default_rate_by_category": {
+        "Low": 0.0795,
+        "Medium": 0.254,
+        "High": 0.53
+      },
+      "share_by_category": {
+        "Low": 0.6453,
+        "Medium": 0.21,
+        "High": 0.1447
+      },
+      "confusion_matrix_at_0.5": [
+        [
+          1171,
+          57
+        ],
+        [
+          180,
+          92
+        ]
+      ]
+    }
+  },
+  "limitations": [
+    "Trained only on synthetic data generated for this demo; it has never seen real borrowers.",
+    "Not a real credit decision. Category thresholds are illustrative policy choices.",
+    "No protected attributes are used, but fairness has not been audited on real populations.",
+    "Linear model: it cannot capture interactions beyond the engineered ratios."
+  ]
+}

@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+/* Light-only app: the dark variant never matches */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/* ===== Palette: indigo / periwinkle on lavender (token names kept so every component re-themes) ===== */
+@theme {
+  --color-ink: #16142f; /* body text */
+  --color-navy: #1e1b4b; /* primary */
+  --color-ocean: #4f5bd5; /* primary hover / gradients */
+  --color-steel: #6a82fb; /* secondary accent */
+  --color-ice: #c7d2fe; /* light accent */
+  --color-mist: #e0e3fa; /* borders */
+  --color-paper: #f5f6ff; /* subtle backgrounds */
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --shadow-center: 0 0 12px -2px rgb(30 27 75 / 0.06);
+  --animate-pulse-fast: pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes pulse-ring {
+    0% {
+      box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5);
+    }
+    100% {
+      box-shadow: 0 0 0 8px rgb(34 197 94 / 0);
+    }
+  }
+}
+
+/* ===== DaisyUI theme used by Scaffold-ETH components (debug, explorer, wallet dropdown) ===== */
+@plugin "daisyui" {
+  themes: light --default;
+}
+
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true;
+  --color-primary: #4f5bd5;
+  --color-primary-content: #ffffff;
+  --color-secondary: #eef0ff;
+  --color-secondary-content: #1e1b4b;
+  --color-accent: #6a82fb;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1e1b4b;
+  --color-neutral-content: #ffffff;
+  --color-base-100: #ffffff;
+  --color-base-200: #f5f6ff;
+  --color-base-300: #e8e6ff;
+  --color-base-content: #16142f;
+  --color-info: #6a82fb;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --radius-selector: 0.75rem;
+  --tt-tailw: 6px;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-mist, currentColor);
+  }
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+::selection {
+  background: var(--color-ice);
+  color: var(--color-navy);
+}
+.btn {
+  box-shadow: none;
+}
+.link {
+  text-underline-offset: 2px;
+}
+.link:hover {
+  opacity: 80%;
+}
+
+/* ===== App utilities (prefixed names so they never clash with DaisyUI classes) ===== */
+@utility panel {
+  background: #fff;
+  border: 1px solid rgb(79 91 213 / 0.12);
+  border-radius: 1.25rem;
+  box-shadow: 0 12px 32px rgb(79 91 213 / 0.1);
+}
+
+@utility gradient-text {
+  background: linear-gradient(100deg, var(--color-navy) 10%, var(--color-ocean) 45%, var(--color-steel) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility dot-bg {
+  background-image: radial-gradient(rgb(106 130 251 / 0.22) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid var(--color-mist);
+  color: var(--color-ocean);
+}
+
+@utility field {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-mist);
+  background: #fff;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+  &::placeholder {
+    color: #9aa9b6;
+  }
+  &:focus {
+    border-color: var(--color-steel);
+    box-shadow: 0 0 0 4px rgb(199 210 254 / 0.35);
+  }
+}
+
+@utility btn-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.65rem 1.15rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(135deg, var(--color-ocean) 0%, var(--color-steel) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.15),
+    0 6px 16px rgb(79 91 213 / 0.28);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    opacity 0.15s;
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.15),
+      0 10px 22px rgb(79 91 213 / 0.36);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+
+@utility btn-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.65rem 1.15rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 1px solid var(--color-mist);
+  background: #fff;
+  color: var(--color-navy);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+  &:hover {
+    background: var(--color-paper);
+    border-color: var(--color-ice);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* ===== Scaffold-UI (Debug Contracts) palette + fonts =====
+   `html:root` beats the package's own :root rules, which load later. */
+html:root,
+html[data-theme] {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --color-sui-primary: #e0e3fa;
+  --color-sui-primary-content: #1e1b4b;
+  --color-sui-primary-subtle: #eef0ff;
+  --color-sui-primary-neutral: #f5f6ff;
+  --color-sui-accent: #6a82fb;
+  --color-sui-base-100: #ffffff;
+  --color-sui-base-content: #16142f;
+  --color-sui-neutral: #f5f6ff;
+  --color-sui-neutral-content: #4f5bd5;
+}

@@ -1,0 +1,59 @@
+{
+  "dataset": {
+    "rows": 6000,
+    "train": 4500,
+    "test": 1500,
+    "default_rate": 0.1817,
+    "sha256": "e9c4732f692d8ac95f82808e3ddf783860b998a24d2e3434fffbe4da226afe28"
+  },
+  "logistic_regression": {
+    "auc": 0.8081,
+    "accuracy_at_0.5": 0.8533,
+    "brier": 0.1111,
+    "default_rate_by_category": {
+      "Low": 0.0729,
+      "Medium": 0.2344,
+      "High": 0.5714
+    },
+    "share_by_category": {
+      "Low": 0.6307,
+      "Medium": 0.2247,
+      "High": 0.1447
+    },
+    "confusion_matrix_at_0.5": [
+      [
+        1184,
+        44
+      ],
+      [
+        176,
+        96
+      ]
+    ]
+  },
+  "gradient_boosting_benchmark": {
+    "auc": 0.793,
+    "accuracy_at_0.5": 0.842,
+    "brier": 0.1179,
+    "default_rate_by_category": {
+      "Low": 0.0795,
+      "Medium": 0.254,
+      "High": 0.53
+    },
+    "share_by_category": {
+      "Low": 0.6453,
+      "Medium": 0.21,
+      "High": 0.1447
+    },
+    "confusion_matrix_at_0.5": [
+      [
+        1171,
+        57
+      ],
+      [
+        180,
+        92
+      ]
+    ]
+  }
+}

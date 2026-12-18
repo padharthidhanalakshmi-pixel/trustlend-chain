@@ -1,0 +1,33 @@
+import { gatewayUrl } from "@/lib/utils";
+import { HttpError, handler, ok } from "@/server/http";
+import { loadForUser } from "@/server/loans";
+import { requireRole } from "@/server/roles";
+import { createAdminClient } from "@/server/supabaseAdmin";
+import { createHash } from "node:crypto";
+
+export const maxDuration = 30;
+type Ctx = { params: Promise<{ id: string }> };
+
+// Retrieves the file back from IPFS by CID and checks its SHA-256 against the value recorded at upload.
+export const GET = handler(async (_req: Request, { params }: Ctx) => {
+  const { profile } = await requireRole();
+  const { data: doc } = await createAdminClient()
+    .from("documents")
+    .select("*")
+    .eq("id", (await params).id)
+    .single();
+  if (!doc) throw new HttpError(404, "Document not found.");
+  if (doc.loan_id) await loadForUser(profile, doc.loan_id);
+  const started = Date.now();
+  const res = await fetch(gatewayUrl(doc.cid), { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new HttpError(502, `IPFS gateway returned ${res.status}`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return ok({
+    match: sha256 === doc.sha256,
+    expected: doc.sha256,
+    actual: sha256,
+    bytes: bytes.length,
+    ms: Date.now() - started,
+  });
+});
