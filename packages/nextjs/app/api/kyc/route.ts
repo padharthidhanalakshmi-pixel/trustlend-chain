@@ -14,8 +14,10 @@ export const GET = handler(async () => {
   });
 });
 
-// Customer submits synthetic KYC details + sample ID document (pinned to IPFS) for admin review.
+// Customer submits synthetic KYC: via DigiLocker (demo) — compared with the issuer copy and auto-verified —
+// or manually, pinned to IPFS for admin review.
 export const POST = handler(async (req: Request) => {
   const { profile } = await requireRole("borrower");
-  return ok(await submitKyc(profile, await req.formData()), 201);
+  const result = await submitKyc(profile, await req.formData());
+  return ok(result, result.status === "mismatch" ? 200 : 201);
 });

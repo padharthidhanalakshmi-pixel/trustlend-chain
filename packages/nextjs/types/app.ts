@@ -39,6 +39,7 @@ export type KycRecord = {
   id_type: "demo_id";
   id_number_masked: string;
   id_number_hash: string;
+  method?: "digilocker" | "manual";
   doc?: { cid: string; sha256: string; name: string; size: number };
   submitted_at: string;
   reviewed_at?: string;

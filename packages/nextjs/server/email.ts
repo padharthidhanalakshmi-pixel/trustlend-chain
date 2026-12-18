@@ -15,10 +15,16 @@ const transporter = nodemailer.createTransport({
 
 const FROM = process.env.BREVO_FROM_EMAIL_3!;
 
-export type Mail = { to: string | string[]; subject: string; html: string; text?: string };
+export type Mail = {
+  to: string | string[];
+  subject: string;
+  html: string;
+  text?: string;
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+};
 
-export async function sendEmail({ to, subject, html, text }: Mail) {
-  const info = await transporter.sendMail({ from: `"${APP_NAME}" <${FROM}>`, to, subject, html, text });
+export async function sendEmail({ to, subject, html, text, attachments }: Mail) {
+  const info = await transporter.sendMail({ from: `"${APP_NAME}" <${FROM}>`, to, subject, html, text, attachments });
   return { messageId: info.messageId };
 }
 

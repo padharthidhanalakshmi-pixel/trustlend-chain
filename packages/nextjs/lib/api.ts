@@ -188,6 +188,8 @@ export type PhoneIntent = {
   tries_left: number;
 };
 
+export type LockerCheck = { label: string; ok: boolean; detail: string };
+
 export const customer = {
   overview: () => request<CustomerOverview>("/api/overview"),
   kyc: {
@@ -195,7 +197,20 @@ export const customer = {
       request<{ status: KycStatus; kyc: Profile["kyc"]; finance: FinanceProfile | null; credit_limit: number | null }>(
         "/api/kyc",
       ),
-    submit: (fd: FormData) => request<{ status: KycStatus }>("/api/kyc", { method: "POST", body: fd }),
+    submit: (fd: FormData) =>
+      request<{ status: KycStatus | "mismatch"; checks?: LockerCheck[]; credit_limit?: number }>("/api/kyc", {
+        method: "POST",
+        body: fd,
+      }),
+    locker: () =>
+      request<
+        | { issued: false }
+        | { issued: true; doc_number: string; full_name: string; issued_at: string; emailed_at: string | null }
+      >("/api/kyc/locker"),
+    emailLocker: () =>
+      request<{ sent: boolean; email: string; doc_number: string; full_name: string }>("/api/kyc/locker", {
+        method: "POST",
+      }),
   },
   pay: (input: {
     kind: "emi" | "prepay" | "topup";

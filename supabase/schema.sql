@@ -240,3 +240,19 @@ create table if not exists public.reminders_sent (
   primary key (loan_id, installment, threshold)
 );
 alter table public.reminders_sent enable row level security;
+
+-- ===== DigiLocker (demo) =====
+-- The issuer's own copy of each user's sample ID PDF. KYC via "DigiLocker" compares the PDF the user uploads
+-- (the one emailed at signup) with this copy. Server-only: RLS on, no policies.
+create table if not exists public.locker_ids (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  doc_number text not null unique,
+  full_name text not null,
+  dob date not null,
+  sha256 text not null,
+  seal text not null,
+  pdf text not null,               -- base64 of the exact PDF bytes that were emailed
+  issued_at timestamptz not null default now(),
+  emailed_at timestamptz
+);
+alter table public.locker_ids enable row level security;

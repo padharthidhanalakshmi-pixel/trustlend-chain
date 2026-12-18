@@ -1,15 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/lend/ui";
-import { customer } from "@/lib/api";
+import { type LockerCheck, customer } from "@/lib/api";
 import type { FinanceProfile } from "@/types/app";
-import { ArrowLeft, ArrowRight, Check, FileUp, Info, Loader2, Lock } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Clock,
+  Download,
+  FileUp,
+  Info,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  X,
+  Zap,
+} from "lucide-react";
 
 const STEPS = ["Personal", "Identity", "Finances", "Security"] as const;
 
+type Method = "digilocker" | "manual";
+type Locker = Awaited<ReturnType<typeof customer.kyc.locker>>;
+
 type Form = {
+  method: Method;
   full_name: string;
   phone: string;
   city: string;
@@ -32,7 +50,11 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locker, setLocker] = useState<Locker | null>(null);
+  const [mailState, setMailState] = useState<string | null>(null);
+  const [checks, setChecks] = useState<LockerCheck[] | null>(null);
   const [f, setF] = useState<Form>({
+    method: "digilocker",
     full_name: defaultName,
     phone: "",
     city: "",
@@ -49,12 +71,39 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
     pin2: "",
     consent: false,
   });
+  useEffect(() => {
+    customer.kyc
+      .locker()
+      .then(l => {
+        setLocker(l);
+        // the name on the DigiLocker document is the one the form is compared against
+        if (l.issued) setF(s => ({ ...s, full_name: l.full_name }));
+      })
+      .catch(() => setLocker({ issued: false }));
+  }, []);
+
+  async function emailMe() {
+    setMailState("sending");
+    try {
+      const r = await customer.kyc.emailLocker();
+      setLocker({ issued: true, doc_number: r.doc_number, full_name: r.full_name, issued_at: "", emailed_at: null });
+      setF(s => ({ ...s, full_name: r.full_name }));
+      setMailState(
+        r.sent
+          ? `Sent to ${r.email}. Check your inbox (and spam).`
+          : "Demo accounts can't receive email — use Download instead.",
+      );
+    } catch (e) {
+      setMailState(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF(s => ({ ...s, [k]: e.target.value }));
 
   const valid = [
     f.full_name.trim().length >= 3 && /^\d{10}$/.test(f.phone) && f.city.trim().length >= 2,
-    /^DEMO\d{8}$/.test(f.id_number) && !!f.file,
+    f.method === "digilocker" ? !!f.file : /^DEMO\d{8}$/.test(f.id_number) && !!f.file,
     Number(f.income) >= 5000 && Number(f.emi) < Number(f.income) && f.years !== "" && f.savings !== "",
     /^\d{4}$/.test(f.pin) && f.pin === f.pin2 && f.consent,
   ];
@@ -72,6 +121,7 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
       missed_payments_12m: Number(f.missed),
     };
     const fd = new FormData();
+    fd.append("method", f.method);
     fd.append("full_name", f.full_name);
     fd.append("phone", f.phone);
     fd.append("city", f.city);
@@ -79,8 +129,16 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
     fd.append("document", f.file!);
     fd.append("finance", JSON.stringify(finance));
     fd.append("pin", f.pin);
+    setChecks(null);
     try {
-      await customer.kyc.submit(fd);
+      const res = await customer.kyc.submit(fd);
+      if (res.status === "mismatch") {
+        setChecks(res.checks ?? []);
+        setError("Rejected: this document does not match the DigiLocker (demo) record.");
+        setBusy(false);
+        return;
+      }
+      if (res.checks) setChecks(res.checks);
       router.push("/dashboard");
       router.refresh();
     } catch (e) {
@@ -93,7 +151,9 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="animate-fade-up">
         <h1 className="text-3xl font-black tracking-tight text-navy">Verify your identity</h1>
-        <p className="mt-1 text-ink/55">Takes about 2 minutes. Your details are reviewed by our team.</p>
+        <p className="mt-1 text-ink/55">
+          Verify in minutes with DigiLocker (demo), or upload a document for manual review (up to 2–3 days).
+        </p>
       </div>
 
       {/* progress */}
@@ -147,41 +207,91 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
 
         {step === 1 && (
           <>
-            <Note>
-              This is a demonstration platform. <b>Do not enter a real Aadhaar or PAN.</b> Use a synthetic demo ID in
-              the format <span className="font-mono font-bold">DEMO12345678</span> and a sample document.
-            </Note>
-            <Field label="Demo ID number">
-              <input
-                className="field font-mono uppercase tracking-wider"
-                maxLength={12}
-                value={f.id_number}
-                onChange={e => setF(s => ({ ...s, id_number: e.target.value.toUpperCase().replace(/\s/g, "") }))}
-                placeholder="DEMO12345678"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <MethodCard
+                active={f.method === "digilocker"}
+                onClick={() => setF(s => ({ ...s, method: "digilocker", file: null }))}
+                icon={<Zap className="size-5" />}
+                title="DigiLocker (demo)"
+                time="Verified in a few minutes"
+                text="Upload the ID PDF we emailed you. We compare it with the issuer's copy."
               />
-            </Field>
-            <Field
-              label="ID document"
-              hint="Image or PDF, up to 5 MB. Stored on IPFS; its fingerprint is checked on review."
-            >
-              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-mist p-4 hover:bg-paper">
-                <span className="grid size-10 place-items-center rounded-xl bg-ocean/10 text-ocean">
-                  <FileUp className="size-5" />
-                </span>
-                <span className="text-sm">
-                  <span className="block font-bold text-navy">{f.file ? f.file.name : "Choose a file"}</span>
-                  <span className="text-xs text-ink/45">
-                    {f.file ? `${(f.file.size / 1024).toFixed(0)} KB` : "Sample ID card image or PDF"}
-                  </span>
-                </span>
-                <input
-                  type="file"
-                  className="hidden"
-                  accept="image/*,application/pdf"
-                  onChange={e => setF(s => ({ ...s, file: e.target.files?.[0] ?? null }))}
+              <MethodCard
+                active={f.method === "manual"}
+                onClick={() => setF(s => ({ ...s, method: "manual", file: null }))}
+                icon={<Clock className="size-5" />}
+                title="Manual review"
+                time="Up to 2–3 days"
+                text="Upload any sample ID document. An admin checks it by hand."
+              />
+            </div>
+
+            {f.method === "digilocker" ? (
+              <>
+                <Note>
+                  At signup, <b>DigiLocker (demo)</b> emailed you a sample ID PDF. Upload that exact file: if even one
+                  character was edited, its fingerprint won&apos;t match the issuer&apos;s copy and KYC is rejected.
+                  Synthetic data only — not a government document.
+                </Note>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  {locker?.issued && (
+                    <span className="rounded-full bg-paper px-3 py-1.5 font-mono text-xs ring-1 ring-mist">
+                      {locker.doc_number}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-line !py-2 text-xs"
+                    onClick={emailMe}
+                    disabled={mailState === "sending"}
+                  >
+                    {mailState === "sending" ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Mail className="size-3.5" />
+                    )}
+                    {locker?.issued ? "Email it again" : "Email me my ID"}
+                  </button>
+                  <a className="btn-line !py-2 text-xs" href="/api/kyc/locker/pdf">
+                    <Download className="size-3.5" /> Download
+                  </a>
+                  <a className="text-xs text-ink/45 underline hover:text-ocean" href="/api/kyc/locker/pdf?tampered=1">
+                    Get an edited copy (to test a rejection)
+                  </a>
+                </div>
+                {mailState && mailState !== "sending" && <p className="text-xs text-ink/55">{mailState}</p>}
+                <Upload
+                  file={f.file}
+                  accept="application/pdf"
+                  hint="The PDF from your DigiLocker (demo) email"
+                  onChange={file => setF(s => ({ ...s, file }))}
                 />
-              </label>
-            </Field>
+              </>
+            ) : (
+              <>
+                <Note>
+                  This is a demonstration platform. <b>Do not enter a real Aadhaar or PAN.</b> Use a synthetic demo ID
+                  in the format <span className="font-mono font-bold">DEMO12345678</span> and a sample document.
+                </Note>
+                <Field label="Demo ID number">
+                  <input
+                    className="field font-mono uppercase tracking-wider"
+                    maxLength={12}
+                    value={f.id_number}
+                    onChange={e => setF(s => ({ ...s, id_number: e.target.value.toUpperCase().replace(/\s/g, "") }))}
+                    placeholder="DEMO12345678"
+                  />
+                </Field>
+                <Field label="ID document" hint="Image or PDF, up to 5 MB. Stored on IPFS; an admin reviews it.">
+                  <Upload
+                    file={f.file}
+                    accept="image/*,application/pdf"
+                    hint="Sample ID card image or PDF"
+                    onChange={file => setF(s => ({ ...s, file }))}
+                  />
+                </Field>
+              </>
+            )}
           </>
         )}
 
@@ -292,6 +402,23 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
         )}
 
         {error && <ErrorNote>{error}</ErrorNote>}
+        {checks && (
+          <ul className="space-y-2 rounded-2xl bg-paper p-4 ring-1 ring-mist">
+            {checks.map(c => (
+              <li key={c.label} className="flex gap-2.5 text-sm">
+                <span
+                  className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${c.ok ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"}`}
+                >
+                  {c.ok ? <Check className="size-3" /> : <X className="size-3" />}
+                </span>
+                <span>
+                  <b className="text-navy">{c.label}</b>
+                  <span className="block break-all text-xs text-ink/50">{c.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="flex gap-3 pt-2">
           {step > 0 && (
@@ -305,7 +432,14 @@ export default function KycWizard({ defaultName }: { defaultName: string }) {
             </button>
           ) : (
             <button className="btn-main flex-1 !py-3" disabled={!valid[3] || busy} onClick={submit}>
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />} Submit for verification
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : f.method === "digilocker" ? (
+                <ShieldCheck className="size-4" />
+              ) : (
+                <Lock className="size-4" />
+              )}{" "}
+              {f.method === "digilocker" ? "Verify with DigiLocker (demo)" : "Submit for manual review"}
             </button>
           )}
         </div>
@@ -330,5 +464,44 @@ function Note({ children }: { children: React.ReactNode }) {
       <Info className="mt-0.5 size-4 shrink-0 text-ocean" />
       <span>{children}</span>
     </p>
+  );
+}
+
+function MethodCard(p: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  title: string;
+  time: string;
+  text: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={p.onClick}
+      className={`rounded-2xl p-4 text-left ring-1 transition ${p.active ? "bg-ocean/10 ring-ocean" : "bg-paper ring-mist hover:ring-ocean/50"}`}
+    >
+      <span className="flex items-center gap-2 font-bold text-navy">
+        <span className="text-ocean">{p.icon}</span>
+        {p.title}
+      </span>
+      <span className="mt-1 block text-xs font-semibold text-ocean">{p.time}</span>
+      <span className="mt-1.5 block text-xs leading-relaxed text-ink/55">{p.text}</span>
+    </button>
+  );
+}
+
+function Upload(p: { file: File | null; accept: string; hint: string; onChange: (f: File | null) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-mist p-4 hover:bg-paper">
+      <span className="grid size-10 place-items-center rounded-xl bg-ocean/10 text-ocean">
+        <FileUp className="size-5" />
+      </span>
+      <span className="text-sm">
+        <span className="block font-bold text-navy">{p.file ? p.file.name : "Choose a file"}</span>
+        <span className="text-xs text-ink/45">{p.file ? `${(p.file.size / 1024).toFixed(0)} KB` : p.hint}</span>
+      </span>
+      <input type="file" className="hidden" accept={p.accept} onChange={e => p.onChange(e.target.files?.[0] ?? null)} />
+    </label>
   );
 }

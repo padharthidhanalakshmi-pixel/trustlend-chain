@@ -4,6 +4,7 @@ import { mailUser } from "./email";
 import { HttpError } from "./http";
 import { anchorCredential, ensureParty, issueCredential } from "./identity";
 import { logCall } from "./ledger";
+import { type LockerCheck, compareWithLocker } from "./locker";
 import { pushNotice, pushToRole } from "./notifications";
 import { pinFile } from "./pinata";
 import { createAdminClient } from "./supabaseAdmin";
@@ -57,13 +58,35 @@ export async function submitKyc(profile: Profile, form: FormData) {
   const fullName = String(form.get("full_name") ?? "").trim();
   const phone = String(form.get("phone") ?? "").replace(/\D/g, "");
   const city = String(form.get("city") ?? "").trim();
-  const idNumber = String(form.get("id_number") ?? "")
+  let idNumber = String(form.get("id_number") ?? "")
     .toUpperCase()
     .replace(/\s/g, "");
   const pin = String(form.get("pin") ?? "");
+  const method = form.get("method") === "digilocker" ? "digilocker" : "manual";
   if (fullName.length < 3) throw new HttpError(400, "Enter your full name.");
   if (!/^\d{10}$/.test(phone)) throw new HttpError(400, "Enter a 10-digit mobile number (sample).");
   if (city.length < 2) throw new HttpError(400, "Enter your city.");
+
+  // DigiLocker (demo): the uploaded PDF must be byte-identical to the issuer's copy, and the name must match.
+  let checks: LockerCheck[] | undefined;
+  if (method === "digilocker") {
+    const upload = form.get("document");
+    if (!(upload instanceof File) || upload.size === 0)
+      throw new HttpError(400, "Upload the PDF we emailed you from DigiLocker (demo).");
+    if (upload.size > 5 * 1024 * 1024) throw new HttpError(400, "Document must be under 5 MB.");
+    const result = await compareWithLocker(profile.id, new Uint8Array(await upload.arrayBuffer()), fullName);
+    checks = result.checks;
+    if (!result.ok) {
+      await logCall({
+        actor_id: profile.id,
+        action: "kycDigilockerMismatch",
+        args: { failed: checks.filter(c => !c.ok).map(c => c.label) },
+        status: "reverted",
+      });
+      return { status: "mismatch" as const, checks };
+    }
+    idNumber = result.row.doc_number;
+  }
   if (REAL_LOOKING.some(r => r.test(idNumber)))
     throw new HttpError(400, "That looks like a real Aadhaar/PAN. Use a synthetic demo ID such as DEMO12345678.");
   if (!DEMO_ID.test(idNumber)) throw new HttpError(400, "Demo ID must be DEMO followed by 8 digits.");
@@ -111,6 +134,7 @@ export async function submitKyc(profile: Profile, form: FormData) {
     id_type: "demo_id",
     id_number_masked: `DEMO****${idNumber.slice(-4)}`,
     id_number_hash: mac("kyc-id", profile.id, idNumber),
+    method,
     doc,
     submitted_at: new Date().toISOString(),
   };
@@ -141,17 +165,27 @@ export async function submitKyc(profile: Profile, form: FormData) {
       size: doc!.size,
       mime: (file as File).type || "application/octet-stream",
     });
+  if (method === "digilocker") {
+    const approved = await reviewKyc(
+      null,
+      profile.id,
+      "approve",
+      "Auto-verified: the uploaded PDF matches the DigiLocker (demo) issuer copy.",
+    );
+    return { ...approved, checks };
+  }
+
   after(() => ensureParty(profile).catch(console.error));
   await pushNotice(profile.id, {
     kind: "kyc",
     title: "Verification submitted",
-    body: "Your documents are pinned to IPFS and waiting for review. We'll notify you here when it's done.",
+    body: "Your documents are pinned to IPFS and waiting for an admin to review them (usually within 2–3 days).",
     href: "/onboarding",
   });
   notifyUser(
     profile,
     "We received your verification",
-    "Your details and sample ID document are pinned to IPFS and waiting for an admin to review them. We'll email you as soon as it's done.",
+    "Your details and sample ID document are pinned to IPFS and waiting for an admin to review them — manual review usually takes up to 2–3 days. We'll email you as soon as it's done.",
   );
   await pushToRole("admin", {
     kind: "kyc",
@@ -170,12 +204,18 @@ export function checkPin(profile: Profile, pin: unknown) {
 }
 
 /** Admin review. Approval sets the AI credit line and issues + anchors the identity credential. */
-export async function reviewKyc(admin: Profile, userId: string, decision: "approve" | "reject", note: string) {
+/** `admin` null = automatic approval (DigiLocker match). */
+export async function reviewKyc(admin: Profile | null, userId: string, decision: "approve" | "reject", note: string) {
   const { data } = await db().from("profiles").select("*").eq("id", userId).single();
   const user = data as Profile | null;
   if (!user || user.kyc_status !== "pending") throw new HttpError(409, "This application is not awaiting review.");
   const reviewedAt = new Date().toISOString();
-  const kyc = { ...user.kyc!, reviewed_at: reviewedAt, reviewer_id: admin.id, note: note.slice(0, 300) };
+  const kyc = {
+    ...user.kyc!,
+    reviewed_at: reviewedAt,
+    reviewer_id: admin?.id ?? "digilocker-demo",
+    note: note.slice(0, 300),
+  };
 
   if (decision === "reject") {
     await db().from("profiles").update({ kyc_status: "rejected", kyc }).eq("id", userId);
@@ -211,8 +251,8 @@ export async function reviewKyc(admin: Profile, userId: string, decision: "appro
     .update({ kyc_status: "verified", kyc, credit_limit: startLimit, credit_score: line.score, limit_tier: 0 })
     .eq("id", userId);
   await logCall({
-    actor_id: admin.id,
-    action: "kycApproved",
+    actor_id: admin?.id ?? userId,
+    action: admin ? "kycApproved" : "kycAutoVerifiedDigilocker",
     args: { user: userId, limit: startLimit },
     status: "success",
   });
