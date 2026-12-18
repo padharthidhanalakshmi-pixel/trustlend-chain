@@ -83,7 +83,7 @@ const background = (loanId: string) => after(() => syncLoan(loanId).catch(consol
 
 async function notify(userId: string, subject: string, body: string) {
   const { data } = await db().from("profiles").select("email").eq("id", userId).single();
-  if (!data?.email || data.email.endsWith(".demo")) return;
+  if (!data?.email || data.email.endsWith(".test")) return;
   after(() => sendEmail({ to: data.email, subject, html: emailLayout(subject, body) }).catch(console.error));
 }
 

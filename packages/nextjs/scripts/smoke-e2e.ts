@@ -1,15 +1,45 @@
 /**
  * End-to-end smoke test against a running app (local or deployed) and the real contract.
- * Signs in as the demo borrower / lender / auditor and walks one loan through its whole life.
+ * Creates throwaway borrower / lender / auditor accounts, walks one loan through its whole life, then deletes
+ * the accounts and their rows again (the on-chain events stay on Sepolia, as on any blockchain).
  *   cd packages/nextjs && npx tsx --env-file=.env.local scripts/smoke-e2e.ts [baseUrl]
  */
 import { createClient } from "@supabase/supabase-js";
 
 const BASE = process.argv[2] || "http://localhost:3000";
-const PASSWORD = process.env.DEMO_PASSWORD || "TrustLend@2026";
+const PASSWORD = `Smoke-${crypto.randomUUID()}`;
+const RUN = Date.now().toString(36);
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const REF = URL.match(/https:\/\/([^.]+)\./)![1];
 const CHUNK = 3180;
+
+const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+const created: string[] = [];
+
+async function makeUser(role: "borrower" | "lender" | "auditor") {
+  const email = `smoke-${role}-${RUN}@trustlend.test`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password: PASSWORD,
+    email_confirm: true,
+    user_metadata: { full_name: `Smoke ${role}`, role: role === "lender" ? "lender" : "borrower" },
+  });
+  if (error) throw error;
+  created.push(data.user.id);
+  const { error: e2 } = await admin
+    .from("profiles")
+    .upsert({ id: data.user.id, email, full_name: `Smoke ${role}`, role, onchain_registered: false });
+  if (e2) throw e2;
+  return email;
+}
+
+async function cleanup() {
+  // Borrower first: deleting it cascades its loans, ledger events, documents and call logs.
+  for (const id of created) await admin.auth.admin.deleteUser(id).catch(() => undefined);
+  if (created.length) console.log(`\n(cleaned up ${created.length} temporary accounts)`);
+}
 
 async function cookieFor(email: string) {
   const sb = createClient(URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
@@ -54,9 +84,9 @@ async function waitSynced(call: ReturnType<typeof client>, id: string) {
 
 async function main() {
   console.log(`TrustLend smoke test → ${BASE}`);
-  const borrower = client(await cookieFor("borrower@trustlend.demo"));
-  const lender = client(await cookieFor("lender@trustlend.demo"));
-  const auditor = client(await cookieFor("auditor@trustlend.demo"));
+  const borrower = client(await cookieFor(await makeUser("borrower")));
+  const lender = client(await cookieFor(await makeUser("lender")));
+  const auditor = client(await cookieFor(await makeUser("auditor")));
 
   step("Identity: issue and verify the borrower's credential");
   const { credential } = await borrower<{ credential: unknown }>("/api/identity", { method: "POST" });
@@ -151,7 +181,9 @@ async function main() {
   console.log("\nAll steps completed.");
 }
 
-main().catch(e => {
-  console.error("\n✗", e.message ?? e);
-  process.exit(1);
-});
+main()
+  .catch(e => {
+    console.error("\n✗", e.message ?? e);
+    process.exitCode = 1;
+  })
+  .finally(cleanup);

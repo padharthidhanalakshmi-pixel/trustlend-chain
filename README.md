@@ -8,7 +8,12 @@ Ethereum Sepolia**, and loan agreements are stored on **IPFS**.
 > Demonstration only: all data is synthetic, money is simulated "demo credits", and chain activity runs on the
 > Sepolia **test** network. It is not a real lender and does not make real credit decisions.
 
-**Live demo:** https://www.dhanadev.tech
+| | |
+|---|---|
+| **Live app** | **https://www.dhanadev.tech** |
+| Smart contract | [`LoanManager` on Sepolia — 0x5d20e02add145546076f7ff3f3739898b7effbe0](https://sepolia.etherscan.io/address/0x5d20e02add145546076f7ff3f3739898b7effbe0) |
+| Platform relayer (pays gas) | [0xBda2fF5Acc37000571bc757460d3c1003b788772](https://sepolia.etherscan.io/address/0xBda2fF5Acc37000571bc757460d3c1003b788772) |
+| Public credential checker | https://www.dhanadev.tech/verify |
 
 ---
 
@@ -79,18 +84,17 @@ flowchart LR
 
 Retrain: `pip install scikit-learn pandas numpy && python ml/train.py` (rewrites `packages/nextjs/lib/model/credit_model.json`).
 
-## Test credentials
+## Accounts & roles
 
-Create them once with the seed script (below). All use the password **`TrustLend@2026`**.
+There are no shared demo passwords. Create accounts on the live site:
 
-| Role | Email |
-|---|---|
-| Borrower | `borrower@trustlend.demo` |
-| Lender | `lender@trustlend.demo` |
-| Admin | `admin@trustlend.demo` |
-| Auditor | `auditor@trustlend.demo` |
-
-New sign-ups choose **Borrower** or **Lender**. Admin and auditor roles are granted only by an admin.
+1. **Sign up** at https://www.dhanadev.tech/signup and pick **Borrower** or **Lender** (email OTP or *Continue with Google*).
+2. **Admin** and **Auditor** are never self-assigned. The first admin is promoted from the server:
+   ```bash
+   cd packages/nextjs && npx tsx --env-file=.env.local scripts/set-role.ts you@example.com admin
+   ```
+   After that, the admin grants roles from **Admin → Users**.
+3. Logging in with a password asks for a **captcha** (five distorted digits, checked on the server).
 
 ## Run locally
 
@@ -111,21 +115,40 @@ yarn generate                      # deployer wallet (fund it with Sepolia ETH)
 yarn test                          # 10 contract tests: success + failure conditions
 yarn deploy --network sepolia      # deploys LoanManager, writes its address for the app
 
-# 4) demo accounts
-cd packages/nextjs && npx tsx --env-file=.env.local scripts/seed-demo.ts && cd ../..
-
-# 5) app
+# 4) app
 yarn start                         # http://localhost:3000
+
+# 5) first admin (after signing up in the app)
+cd packages/nextjs && npx tsx --env-file=.env.local scripts/set-role.ts you@example.com admin
+
+# 6) optional: full end-to-end check against the real contract (creates and deletes temporary accounts)
+npx tsx --env-file=.env.local scripts/smoke-e2e.ts https://www.dhanadev.tech
 ```
 
-## 5-minute demo script
+## Live demo guide (≈ 7 minutes)
 
-1. **Borrower** → *Apply* → click **risky sample**, set ₹80,000 → the live preview shows High risk and the policy warning → *Submit*. Then apply again with the **strong sample**.
-2. Open the loan: AI score, factor bars and explanation. The timeline shows events going *Queued → Mining → On-chain ✓* with Etherscan links.
-3. **Lender** → review queue → approve the risky ₹80k loan → **the contract refuses it** (`RiskPolicyViolation`). Approve the strong loan → agreement PDF appears with its IPFS CID → *Verify integrity*.
-4. Lender → *Disburse*. **Borrower** → *Pay EMI*. Then in the console, *Repay more than outstanding* → **reverted** (`ExceedsOutstanding`).
-5. **Auditor** → loan → *Verify integrity* (green) → *Simulate tampering* on the risk event → *Verify* → **red**, at the exact event, because the hash and on-chain record no longer match. *Restore* → green again.
-6. `/identity` → issue credential → `/verify` → ✅. Then *Try a forged copy* → ❌.
+**Before the session:** open https://www.dhanadev.tech in three separate browser profiles (e.g. Chrome, Chrome Incognito, Edge)
+and log in as a **borrower**, a **lender** and an **auditor**. Keep one admin account ready too.
+Each blockchain step takes 10–30 s on Sepolia; the timeline shows *Queued → Mining → On-chain ✓* by itself, so keep talking while it confirms.
+Prepare one finished loan beforehand as a fallback.
+
+| # | Who | Do this | Say this |
+|---|---|---|---|
+| 1 | — | Landing page | "Lending lacks trust: decisions are opaque, records can be edited, documents swapped. TrustLend fixes all three." |
+| 2 | Borrower | **Identity** → *Issue credential* → wait for *anchored* → *Verify it publicly* → 4 green checks → *Try a forged copy* → ❌ | "A signed credential whose hash lives on-chain. Change one field and it fails." |
+| 3 | Borrower | **Apply** → *Risky* sample → show the live **High** risk preview and policy warning → switch to *Strong* sample → *Submit* | "A real logistic-regression model, trained on 6,000 synthetic applicants, AUC 0.81. No protected attributes." |
+| 4 | Borrower | Open the loan → score gauge, factor bars, explanation; **Model** page for metrics | "Every score shows *why*. The LLM only rewords the factors; the number is the model's." |
+| 5 | Lender | Approve the loan → agreement PDF appears with its **IPFS CID** → *Verify integrity* | "The agreement is generated, pinned to IPFS, and its CID stored in the contract." |
+| 6 | Lender | *Disburse* → click an event's **Etherscan** link | "Each step is a real Sepolia transaction, gas paid by the platform." |
+| 7 | Borrower | *Repay* part, then the rest → status **Closed** | "The contract tracks the balance and closes the loan." |
+| 8 | Any | **Contract console**: repay more than owed, repay ₹0, approve as borrower | "Invalid actions are rejected by the contract itself: `ExceedsOutstanding`, `InvalidAmount`, `WrongRole`." |
+| 9 | Auditor | *Verify integrity* (green) → *Simulate tampering* → *Verify* → **red at that exact event** → *Restore* | "Edit the database and you're caught: the chain still holds the original hash." |
+| 10 | Admin | **Users** (assign roles), **Products**, **Activity** (all chain calls + relayer balance) | "Role-based access everywhere: page, API, and contract." |
+
+**Likely questions**
+- *Is the AI hard-coded?* No: `ml/train.py` trains it; `/model` shows metrics, weights and sample inputs/outputs.
+- *Where is personal data?* Nowhere on-chain. Parties are `keccak256(user id)`; all applicant data is synthetic.
+- *Why a relayer?* So users never need crypto; the contract still enforces every rule and role.
 
 ## Repository map
 
@@ -148,6 +171,7 @@ supabase/schema.sql         tables: profiles, loan_products, loans, ledger_event
 - Personal data never goes on-chain. Parties are `keccak256(user id)`.
 - Service-role key, relayer key, Pinata JWT and SMTP credentials are server-only. RLS is enabled on every table.
 - Every state change is checked three times: the page guard, the API role check, then the smart contract.
+- Password login goes through a server route that first checks a self-hosted image captcha (HMAC-signed answer, 3-minute expiry).
 - The OTP flow uses signed, httpOnly, short-lived cookies. Codes are HMAC'd, never stored in plain text.
 - No real identity documents, bank data or protected attributes are collected. The forms say so.
 
@@ -158,6 +182,7 @@ supabase/schema.sql         tables: profiles, loan_products, loans, ledger_event
 - Sepolia confirmations take about 12 s per event; the UI shows each event as *Queued / Mining / On-chain*.
 - The credential is a demo assurance level, signed by a single platform key; there is no revocation UI yet (the contract supports it).
 - The free IPFS gateway can be slow on the first retrieval.
+- The login captcha guards the app's login route; Supabase's own password endpoint stays reachable with the public key unless Supabase's built-in CAPTCHA (hCaptcha/Turnstile) is also enabled.
 
 ## Built with
 

@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GoogleButton, { OrDivider } from "@/components/GoogleButton";
-import { createClient } from "@/lib/supabase";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 
 /** Email + password login. (Signup lives in SignupForm, with email OTP verification.) */
 export default function AuthForm() {
@@ -17,15 +16,33 @@ export default function AuthForm() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(params.get("error"));
+  const [captcha, setCaptcha] = useState<{ image: string; token: string } | null>(null);
+  const [answer, setAnswer] = useState("");
+
+  const newCaptcha = useCallback(async () => {
+    setAnswer("");
+    const res = await fetch("/api/auth/captcha", { cache: "no-store" });
+    if (res.ok) setCaptcha(await res.json());
+  }, []);
+
+  useEffect(() => {
+    newCaptcha();
+  }, [newCaptcha]);
 
   async function onSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error } = await createClient().auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-    if (error) {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, captcha: answer, token: captcha?.token }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
       setLoading(false);
-      return setError(error.message === "Invalid login credentials" ? "Incorrect email or password." : error.message);
+      newCaptcha();
+      return setError(body.error ?? "Login failed. Please try again.");
     }
     router.push(next);
     router.refresh();
@@ -79,6 +96,42 @@ export default function AuthForm() {
               {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-sm font-semibold text-navy">Type the digits you see</span>
+          <div className="flex items-center gap-2">
+            <div className="h-[60px] w-[180px] shrink-0 overflow-hidden rounded-xl ring-1 ring-mist">
+              {captcha ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={captcha.image} alt="Captcha: five digits" width={180} height={60} draggable={false} />
+              ) : (
+                <div className="flex size-full items-center justify-center bg-paper">
+                  <Loader2 className="size-4 animate-spin text-ink/40" />
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={newCaptcha}
+              className="btn-line !p-2.5"
+              aria-label="New captcha"
+              title="New captcha"
+            >
+              <RefreshCw className="size-4" />
+            </button>
+          </div>
+          <input
+            className="field tracking-[0.4em]"
+            inputMode="numeric"
+            pattern="[0-9]{5}"
+            maxLength={5}
+            placeholder="•••••"
+            autoComplete="off"
+            value={answer}
+            onChange={e => setAnswer(e.target.value.replace(/\D/g, ""))}
+            required
+          />
         </label>
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">{error}</p>}
