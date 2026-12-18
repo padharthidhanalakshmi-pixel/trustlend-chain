@@ -84,6 +84,23 @@ flowchart LR
 
 Retrain: `pip install scikit-learn pandas numpy && python ml/train.py` (rewrites `packages/nextjs/lib/model/credit_model.json`).
 
+## How we verify documents are real
+
+Short answer: **we prove a document has not been faked or changed after it entered the system, and a person approves who it belongs to.** We do not claim to check a real government ID against a government database. The hackathon rules forbid real Aadhaar/PAN, so every ID here is synthetic.
+
+| Layer | What it proves | How | Where to see it |
+|---|---|---|---|
+| 1. Fingerprint at upload | The exact file the borrower sent | SHA-256 of the bytes is computed on the server the moment the file arrives and stored with the record | Documents tab → *SHA-256* |
+| 2. Content address on IPFS | Nobody can swap the file later | The file is pinned to IPFS; its CID is derived from its content, so a changed file gets a different CID | Documents tab → CID → *Retrieve from IPFS* |
+| 3. Integrity check | The stored file is still the original | *Verify integrity* downloads the file again from IPFS and recomputes SHA-256; it must equal the hash from step 1 (green ✓, red ✗ if not) | Documents tab → *Verify integrity* |
+| 4. On-chain anchor | Even our own database cannot be edited quietly | The loan agreement's CID and every lifecycle event hash are written to the `LoanManager` contract on Sepolia; the identity credential hash is stored on-chain | Loan page → *Verify integrity*; Sepolia Etherscan |
+| 5. Human KYC review | The document matches the person | An admin compares the uploaded document with the name, city and demo ID before approving; the decision and reason are logged | Admin → KYC queue |
+| 6. One person, one account | No duplicate identities | Demo ID and mobile number are stored as keyed hashes (HMAC); the same ID or number cannot verify a second account | Try reusing an ID → refused |
+| 7. Signed credential | The approval itself is authentic | After approval the platform issues a credential signed with its Ethereum key (EIP-191); anyone can check it at `/verify`, and a single changed field fails | `/verify` → *Try a forged copy* → ❌ |
+| 8. Fake-format guard | No real identity data collected | Anything shaped like a real Aadhaar (12 digits) or PAN is refused; only `DEMO` + 8 digits is accepted | KYC form |
+
+**In production**, layers 1–7 stay the same; layer 5 would be backed by the issuer instead of a human eye: DigiLocker / Aadhaar e-KYC / CKYC, where the issuing authority digitally signs the document and we check that signature exactly the way `/verify` checks ours. On top of that you could add OCR to match the name on the document against the form, and face match against a selfie.
+
 ## Accounts & roles
 
 **Demo accounts** (synthetic data only). On the login page, click a role under *Demo accounts* to fill these in, then type the captcha.
