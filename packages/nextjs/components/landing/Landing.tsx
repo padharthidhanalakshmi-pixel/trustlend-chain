@@ -31,12 +31,9 @@ const MARQUEE = [
 
 export default async function Landing() {
   const supabase = await createClient();
-  const [
-    {
-      data: { user },
-    },
-    s,
-  ] = await Promise.all([supabase.auth.getUser(), stats()]);
+  // getClaims checks the token locally (no Supabase Auth round trip) — this page sits behind the login dialog too.
+  const [{ data }, s] = await Promise.all([supabase.auth.getClaims(), stats()]);
+  const user = data?.claims?.sub ? data.claims : null;
   const appHref = user ? "/dashboard" : "/login";
 
   return (

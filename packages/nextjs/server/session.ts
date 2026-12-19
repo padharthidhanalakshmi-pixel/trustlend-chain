@@ -48,9 +48,9 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Local JWT check (ES256 + cached JWKS): no round trip to Supabase Auth on every page view.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
   const path = request.nextUrl.pathname;
   // Accounts with an authenticator app stay "half signed in" until the 6-digit code is entered.
   const needsCode = user ? await needsSecondStep(supabase) : false;

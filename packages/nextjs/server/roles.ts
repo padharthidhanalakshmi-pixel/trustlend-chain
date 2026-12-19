@@ -12,10 +12,12 @@ import "server-only";
  */
 export const getSession = cache(async () => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // getClaims verifies the ES256 access token locally against the project's cached public key (JWKS),
+  // instead of a network round trip to Supabase Auth on every page and API call like getUser() does.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
+  const user = { id: claims.sub, email: claims.email, user_metadata: claims.user_metadata ?? {} };
   if (await needsSecondStep(supabase)) return null; // password ok, authenticator code still missing
   const admin = createAdminClient();
   let { data: profile } = await admin.from("profiles").select("*").eq("id", user.id).maybeSingle();
