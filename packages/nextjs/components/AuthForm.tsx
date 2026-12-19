@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GoogleButton, { OrDivider } from "@/components/GoogleButton";
 import { createClient } from "@/lib/supabase";
-import { Eye, EyeOff, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+
+type Captcha =
+  | { kind?: undefined; image: string; token: string }
+  | { kind: "picture"; label: string; tiles: string[]; token: string };
+type Who = "customer" | "staff";
 
 /** Email + password login. (Signup lives in SignupForm, with email OTP verification.) */
 export default function AuthForm() {
@@ -17,21 +22,28 @@ export default function AuthForm() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(params.get("error"));
-  const [captcha, setCaptcha] = useState<{ image: string; token: string } | null>(null);
+  // Customers solve a picture captcha; staff (lender / admin / auditor) the digits captcha, then their authenticator.
+  const [who, setWho] = useState<Who>("customer");
+  const [captcha, setCaptcha] = useState<Captcha | null>(null);
   const [answer, setAnswer] = useState("");
+  const [picks, setPicks] = useState<number[]>([]);
   // Step 2 for staff accounts: the 6-digit code from Microsoft Authenticator.
   const [step, setStep] = useState<"password" | "code">(params.get("step") === "code" ? "code" : "password");
   const [code, setCode] = useState("");
 
   const newCaptcha = useCallback(async () => {
     setAnswer("");
-    const res = await fetch("/api/auth/captcha", { cache: "no-store" });
+    setPicks([]);
+    setCaptcha(null);
+    const res = await fetch(`/api/auth/captcha${who === "customer" ? "?kind=picture" : ""}`, { cache: "no-store" });
     if (res.ok) setCaptcha(await res.json());
-  }, []);
+  }, [who]);
 
   useEffect(() => {
     newCaptcha();
   }, [newCaptcha]);
+
+  const toggle = (i: number) => setPicks(p => (p.includes(i) ? p.filter(x => x !== i) : [...p, i]));
 
   async function onSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
@@ -40,7 +52,11 @@ export default function AuthForm() {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, captcha: answer, token: captcha?.token }),
+      body: JSON.stringify(
+        who === "customer"
+          ? { email, password, picks, token: captcha?.token }
+          : { email, password, captcha: answer, token: captcha?.token },
+      ),
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
@@ -129,6 +145,24 @@ export default function AuthForm() {
       </div>
       <OrDivider text="or log in with email" />
 
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1 ring-1 ring-mist" role="tablist">
+        {(["customer", "staff"] as const).map(w => (
+          <button
+            key={w}
+            type="button"
+            role="tab"
+            aria-selected={who === w}
+            onClick={() => {
+              setWho(w);
+              setError(null);
+            }}
+            className={`rounded-lg py-2 text-sm font-bold transition ${who === w ? "bg-white text-navy shadow-sm" : "text-ink/50 hover:text-navy"}`}
+          >
+            {w === "customer" ? "Customer" : "Staff"}
+          </button>
+        ))}
+      </div>
+
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="block space-y-1.5">
           <span className="text-sm font-semibold text-navy">Email</span>
@@ -169,45 +203,94 @@ export default function AuthForm() {
           </div>
         </label>
 
-        <label className="block space-y-1.5">
-          <span className="text-sm font-semibold text-navy">Type the digits you see</span>
-          <div className="flex items-center gap-2">
-            <div className="h-[60px] w-[180px] shrink-0 overflow-hidden rounded-xl ring-1 ring-mist">
-              {captcha ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={captcha.image} alt="Captcha: five digits" width={180} height={60} draggable={false} />
-              ) : (
-                <div className="flex size-full items-center justify-center bg-paper">
-                  <Loader2 className="size-4 animate-spin text-ink/40" />
-                </div>
-              )}
+        {who === "customer" ? (
+          <div className="space-y-1.5">
+            <span className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-navy">
+                {captcha?.kind === "picture" ? (
+                  <>
+                    Tap every picture of a <b className="text-ocean">{captcha.label}</b>
+                  </>
+                ) : (
+                  "Loading pictures…"
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={newCaptcha}
+                className="btn-line !p-2"
+                aria-label="New pictures"
+                title="New pictures"
+              >
+                <RefreshCw className="size-3.5" />
+              </button>
+            </span>
+            <div className="grid w-fit grid-cols-3 gap-1.5">
+              {captcha?.kind === "picture"
+                ? captcha.tiles.map((src, i) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => toggle(i)}
+                      aria-pressed={picks.includes(i)}
+                      aria-label={`Picture ${i + 1}`}
+                      className={`relative size-[84px] overflow-hidden rounded-xl ring-2 transition ${picks.includes(i) ? "scale-95 ring-ocean" : "ring-mist hover:ring-ocean/40"}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" width={84} height={84} draggable={false} />
+                      {picks.includes(i) && (
+                        <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-ocean text-white">
+                          <Check className="size-3.5" />
+                        </span>
+                      )}
+                    </button>
+                  ))
+                : Array.from({ length: 9 }, (_, i) => (
+                    <div key={i} className="size-[84px] animate-pulse rounded-xl bg-paper ring-1 ring-mist" />
+                  ))}
             </div>
-            <button
-              type="button"
-              onClick={newCaptcha}
-              className="btn-line !p-2.5"
-              aria-label="New captcha"
-              title="New captcha"
-            >
-              <RefreshCw className="size-4" />
-            </button>
           </div>
-          <input
-            className="field tracking-[0.4em]"
-            inputMode="numeric"
-            pattern="[0-9]{5}"
-            maxLength={5}
-            placeholder="•••••"
-            autoComplete="off"
-            value={answer}
-            onChange={e => setAnswer(e.target.value.replace(/\D/g, ""))}
-            required
-          />
-        </label>
+        ) : (
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold text-navy">Type the digits you see</span>
+            <div className="flex items-center gap-2">
+              <div className="h-[60px] w-[180px] shrink-0 overflow-hidden rounded-xl ring-1 ring-mist">
+                {captcha && !captcha.kind ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={captcha.image} alt="Captcha: five digits" width={180} height={60} draggable={false} />
+                ) : (
+                  <div className="flex size-full items-center justify-center bg-paper">
+                    <Loader2 className="size-4 animate-spin text-ink/40" />
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={newCaptcha}
+                className="btn-line !p-2.5"
+                aria-label="New captcha"
+                title="New captcha"
+              >
+                <RefreshCw className="size-4" />
+              </button>
+            </div>
+            <input
+              className="field tracking-[0.4em]"
+              inputMode="numeric"
+              pattern="[0-9]{5}"
+              maxLength={5}
+              placeholder="•••••"
+              autoComplete="off"
+              value={answer}
+              onChange={e => setAnswer(e.target.value.replace(/\D/g, ""))}
+              required
+            />
+          </label>
+        )}
 
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-100">{error}</p>}
 
-        <button className="btn-main w-full !py-3" disabled={loading}>
+        <button className="btn-main w-full !py-3" disabled={loading || (who === "customer" && picks.length === 0)}>
           {loading && <Loader2 className="size-4 animate-spin" />} Log in
         </button>
       </form>

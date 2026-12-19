@@ -125,7 +125,7 @@ Recreate them any time: `cd packages/nextjs && npx tsx --env-file=.env.local scr
    cd packages/nextjs && npx tsx --env-file=.env.local scripts/set-role.ts you@example.com admin
    ```
    After that, the admin grants roles from **Admin → Users**.
-3. Logging in with a password asks for a **captcha** (five distorted digits, checked on the server).
+3. Logging in with a password asks for a **captcha**, checked on the server. On the **Customer** tab it's a picture captcha ("tap every picture of a car", a 3×3 grid with random tilt, colour and noise); on the **Staff** tab it's five distorted digits, followed by the Microsoft Authenticator code. Using the wrong tab for an account is refused.
 
 ## Run locally
 
@@ -202,7 +202,7 @@ supabase/schema.sql         tables: profiles, loan_products, loans, ledger_event
 - Personal data never goes on-chain. Parties are `keccak256(user id)`.
 - Service-role key, relayer key, Pinata JWT and SMTP credentials are server-only. RLS is enabled on every table.
 - Every state change is checked three times: the page guard, the API role check, then the smart contract.
-- Password login goes through a server route that first checks a self-hosted image captcha (HMAC-signed answer, 3-minute expiry).
+- Password login goes through a server route that first checks a self-hosted captcha: pictures for customers, digits for staff (HMAC-signed answer, 3-minute expiry; the correct tiles are never sent to the browser).
 - The OTP flow uses signed, httpOnly, short-lived cookies. Codes are HMAC'd, never stored in plain text.
 - No real identity documents, bank data or protected attributes are collected. The forms say so.
 

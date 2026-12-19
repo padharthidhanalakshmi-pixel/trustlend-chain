@@ -1,3 +1,4 @@
+import ICONS from "./captchaIcons.json";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import "server-only";
 
@@ -91,4 +92,81 @@ export function checkCaptcha(token: unknown, answer: unknown) {
   const expected = Buffer.from(sign(answer.trim(), exp));
   const given = Buffer.from(mac);
   return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+// ───────────── picture captcha (customers): "tap every picture of a car" ─────────────
+// Icon shapes are Lucide's (ISC licence), redrawn with a random tilt, size, colour and noise in every tile,
+// so the same picture never looks the same twice. Which tiles are correct travels only inside the HMAC.
+
+type IconNode = [string, Record<string, string>][];
+const PICTURES = ICONS as unknown as Record<string, IconNode>;
+const LABELS: Record<string, string> = {
+  coin: "coins",
+  house: "house",
+  car: "car",
+  tree: "tree",
+  phone: "phone",
+  umbrella: "umbrella",
+  bike: "cyclist",
+  plane: "plane",
+  fish: "fish",
+  key: "key",
+};
+const TILES = 9;
+const TILE = 84;
+
+const pickAnswer = (picks: number[]) => `p:${[...picks].sort((a, b) => a - b).join(",")}`;
+
+function shuffle<T>(xs: T[]) {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function tile(name: string) {
+  const s = (0.75 + Math.random() * 0.35).toFixed(2);
+  const r = randomInt(-30, 31);
+  const dx = (Math.random() - 0.5) * 3;
+  const dy = (Math.random() - 0.5) * 3;
+  const shape = PICTURES[name]
+    .map(
+      ([tag, attrs]) =>
+        `<${tag} ${Object.entries(attrs)
+          .map(([k, v]) => `${k}="${v}"`)
+          .join(" ")}/>`,
+    )
+    .join("");
+  let noise = "";
+  for (let i = 0; i < 4; i++)
+    noise += `<path d="M${randomInt(0, 25)} ${randomInt(0, 25)}Q${randomInt(0, 25)} ${randomInt(0, 25)} ${randomInt(0, 25)} ${randomInt(0, 25)}" stroke="${hue()}" stroke-opacity="0.3" stroke-width="${(0.4 + Math.random() * 0.6).toFixed(1)}" fill="none"/>`;
+  for (let i = 0; i < 14; i++)
+    noise += `<circle cx="${(Math.random() * 24).toFixed(1)}" cy="${(Math.random() * 24).toFixed(1)}" r="${(Math.random() * 0.5 + 0.15).toFixed(2)}" fill="${hue()}" fill-opacity="0.4"/>`;
+  const bg = `hsl(${randomInt(200, 260)} ${randomInt(40, 80)}% ${randomInt(92, 97)}%)`;
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}" viewBox="0 0 24 24">` +
+    `<rect width="24" height="24" fill="${bg}"/>${noise}` +
+    `<g transform="translate(${12 + dx} ${12 + dy}) rotate(${r}) scale(${s}) translate(-12 -12)" fill="none" stroke="${hue()}" stroke-width="${(1.6 + Math.random() * 0.8).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${shape}</g></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
+export function createPictureCaptcha() {
+  const names = Object.keys(PICTURES);
+  const target = names[randomInt(0, names.length)];
+  const others = names.filter(n => n !== target);
+  const count = randomInt(2, 5); // 2–4 correct tiles
+  const correct = shuffle([...Array(TILES).keys()]).slice(0, count);
+  const tiles = [...Array(TILES).keys()].map(i =>
+    tile(correct.includes(i) ? target : others[randomInt(0, others.length)]),
+  );
+  const exp = Date.now() + TTL_MS;
+  return { kind: "picture" as const, label: LABELS[target], tiles, token: `${exp}.${sign(pickAnswer(correct), exp)}` };
+}
+
+export function checkPictureCaptcha(token: unknown, picks: unknown) {
+  if (!Array.isArray(picks) || picks.length > TILES) return false;
+  if (!picks.every(p => Number.isInteger(p) && p >= 0 && p < TILES)) return false;
+  return checkCaptcha(token, pickAnswer([...new Set(picks as number[])]));
 }
