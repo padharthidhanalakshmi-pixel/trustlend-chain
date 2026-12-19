@@ -124,12 +124,7 @@ export default function AuthForm() {
       <h1 className="text-3xl font-extrabold tracking-tight text-navy">Welcome back</h1>
       <p className="mt-2 text-ink/55">Log in to continue to your dashboard.</p>
 
-      <div className="mt-8">
-        <GoogleButton next={next} />
-      </div>
-      <OrDivider text="or log in with email" />
-
-      <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1 ring-1 ring-mist" role="tablist">
+      <div className="mb-4 mt-8 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1 ring-1 ring-mist" role="tablist">
         {(["customer", "staff"] as const).map(w => (
           <button
             key={w}
@@ -196,6 +191,9 @@ export default function AuthForm() {
           {loading && <Loader2 className="size-4 animate-spin" />} Log in
         </button>
       </form>
+
+      <OrDivider text="or" />
+      <GoogleButton next={next} pass={pass} />
 
       <p className="mt-8 text-center text-sm text-ink/55">
         Don&apos;t have an account?{" "}

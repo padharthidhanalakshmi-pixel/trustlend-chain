@@ -4,14 +4,34 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
 
-/** "Continue with Google" via Supabase OAuth; Google returns to /auth/callback, which sets the session. */
-export default function GoogleButton({ next = "/dashboard", label = "Continue with Google" }) {
+type Props = {
+  next?: string;
+  label?: string;
+  /** captcha pass from CaptchaBox; the button stays locked until there is one */
+  pass: string | null;
+};
+
+/**
+ * "Continue with Google" via Supabase OAuth. The captcha pass is first exchanged for a ticket cookie;
+ * Google returns to /auth/callback, which checks the ticket and only then sets the session.
+ */
+export default function GoogleButton({ next = "/dashboard", label = "Continue with Google", pass }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function signIn() {
     setLoading(true);
     setError(null);
+    const ticket = await fetch("/api/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pass }),
+    });
+    if (!ticket.ok) {
+      const body = await ticket.json().catch(() => ({}));
+      setError(body.error ?? "Please complete the captcha first.");
+      return setLoading(false);
+    }
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
     const { error } = await createClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
     if (error) {
@@ -25,13 +45,19 @@ export default function GoogleButton({ next = "/dashboard", label = "Continue wi
       <button
         type="button"
         onClick={signIn}
-        disabled={loading}
+        disabled={loading || !pass}
+        title={pass ? undefined : 'Tick "I\'m not a robot" first'}
         className="flex w-full items-center justify-center gap-3 rounded-[0.65rem] border border-mist bg-surface px-4 py-3 text-sm font-semibold text-navy shadow-sm transition hover:-translate-y-px hover:bg-paper hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? <Loader2 className="size-4 animate-spin" /> : <GoogleLogo />}
         {label}
       </button>
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {!pass && (
+        <p className="mt-1.5 text-center text-xs text-ink/45">
+          Tick &quot;I&apos;m not a robot&quot; above to use Google.
+        </p>
+      )}
+      {error && <p className="mt-2 text-sm text-error">{error}</p>}
     </div>
   );
 }

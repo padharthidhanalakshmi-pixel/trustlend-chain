@@ -190,3 +190,18 @@ export function checkPass(pass: unknown, kind: CaptchaKind) {
 export function checkDigitCaptcha(token: unknown, answer: unknown) {
   return typeof answer === "string" && /^\d{5}$/.test(answer.trim()) && checkCaptcha(token, answer);
 }
+
+// ───────────── Google sign-in ticket ─────────────
+// "Continue with Google" leaves the site, so the captcha pass is swapped for a 10-minute ticket in an httpOnly
+// cookie; /auth/callback refuses any Google sign-in that comes back without it.
+export const GOOGLE_TICKET_COOKIE = "tl_google_ticket";
+const TICKET_TTL_MS = 10 * 60 * 1000;
+
+export function issueGoogleTicket() {
+  const exp = Date.now() + TICKET_TTL_MS;
+  return { value: `${exp}.${sign("google-ticket", exp)}`, maxAge: TICKET_TTL_MS / 1000 };
+}
+
+export function checkGoogleTicket(ticket: unknown) {
+  return checkCaptcha(ticket, "google-ticket");
+}

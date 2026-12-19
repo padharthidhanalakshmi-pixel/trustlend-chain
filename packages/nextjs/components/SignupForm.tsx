@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import CaptchaBox from "@/components/CaptchaBox";
 import GoogleButton, { OrDivider } from "@/components/GoogleButton";
 import OtpInput from "@/components/OtpInput";
 import { api } from "@/lib/api";
@@ -23,6 +24,7 @@ export default function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [pass, setPass] = useState<string | null>(null); // captcha pass, needed for "Sign up with Google"
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -135,8 +137,9 @@ export default function SignupForm() {
         Open your TrustLend account in a minute. Lender and staff access is granted by an admin. Demo identities only.
       </p>
 
-      <div className="mt-8">
-        <GoogleButton next={next} label="Sign up with Google" />
+      <div className="mt-8 space-y-3">
+        <CaptchaBox kind="picture" onPass={setPass} />
+        <GoogleButton next={next} label="Sign up with Google" pass={pass} />
       </div>
       <OrDivider text="or sign up with email" />
 

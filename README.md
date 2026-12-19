@@ -125,7 +125,7 @@ Recreate them any time: `cd packages/nextjs && npx tsx --env-file=.env.local scr
    cd packages/nextjs && npx tsx --env-file=.env.local scripts/set-role.ts you@example.com admin
    ```
    After that, the admin grants roles from **Admin → Users**.
-3. Logging in with a password asks for a **captcha**, checked on the server. On the **Customer** tab it's a picture captcha ("tap every picture of a car", a 3×3 grid with random tilt, colour and noise); on the **Staff** tab it's five distorted digits, followed by the Microsoft Authenticator code. Using the wrong tab for an account is refused.
+3. Logging in with a password asks for a **captcha**, checked on the server. On the **Customer** tab it's a picture captcha ("tap every picture of a car", a 3×3 grid with random tilt, colour and noise); on the **Staff** tab it's five distorted digits, followed by the Microsoft Authenticator code. Using the wrong tab for an account is refused. **Continue with Google** stays locked until the captcha is solved; the solved captcha becomes a 10-minute httpOnly ticket, and the Google callback refuses any sign-in without it, so a bot with its own Google account can't skip the check.
 
 ## Run locally
 
