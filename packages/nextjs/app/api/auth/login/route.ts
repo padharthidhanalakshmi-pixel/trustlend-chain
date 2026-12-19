@@ -1,4 +1,4 @@
-import { checkCaptcha, checkPictureCaptcha } from "@/server/captcha";
+import { checkPass } from "@/server/captcha";
 import { fail, handler, ok } from "@/server/http";
 import { needsSecondStep } from "@/server/session";
 import { createClient } from "@/server/supabase";
@@ -6,16 +6,10 @@ import { createClient } from "@/server/supabase";
 // Password login goes through the server so the captcha cannot be skipped by calling Supabase directly.
 // Customers (borrowers) solve the picture captcha; staff solve the digits captcha and then their authenticator code.
 export const POST = handler(async (req: Request) => {
-  const { email, password, captcha, picks, token } = await req.json();
-  const picture = Array.isArray(picks);
-  const passed = picture
-    ? checkPictureCaptcha(token, picks)
-    : typeof captcha === "string" && /^\d{5}$/.test(captcha.trim()) && checkCaptcha(token, captcha);
-  if (!passed)
-    return fail(
-      picture ? "Those pictures weren't right. Try the new set." : "The captcha didn't match. Try the new one.",
-      400,
-    );
+  const { email, password, pass, who } = await req.json();
+  const picture = who !== "staff";
+  if (!checkPass(pass, picture ? "picture" : "digits"))
+    return fail('Please complete the "I\'m not a robot" check first.', 400);
   if (typeof email !== "string" || typeof password !== "string" || !email || !password)
     return fail("Enter your email and password.", 400);
 
