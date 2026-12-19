@@ -9,7 +9,7 @@ const TTL_MS = 10 * 60 * 1000; // code valid for 10 minutes
 export const RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_ATTEMPTS = 5;
 
-export type OtpPurpose = "signup" | "reset";
+export type OtpPurpose = "signup" | "reset" | "pin";
 type Payload = { email: string; hash: string; exp: number; sentAt: number; attempts: number };
 
 const secret = () => {

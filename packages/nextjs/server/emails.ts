@@ -13,7 +13,13 @@ const COPY = {
     intro: `use this code to reset your ${APP_NAME} password.`,
     ignore: "If you didn't ask to reset your password",
   },
+  pin: {
+    title: "Reset your payment PIN",
+    intro: `use this code to set a new ${APP_NAME} payment PIN. Your PAN card (demo) has already been checked.`,
+    ignore: "If you didn't ask to change your PIN, someone may know your password — change it now. Otherwise",
+  },
 };
+const PURPOSE = { signup: "verification", reset: "password reset", pin: "payment PIN reset" } as const;
 
 export function otpEmail(name: string, code: string, kind: keyof typeof COPY = "signup") {
   const copy = COPY[kind];
@@ -42,9 +48,9 @@ export function otpEmail(name: string, code: string, kind: keyof typeof COPY = "
     </table>
   </td></tr></table></body></html>`;
 
-  const text = `Your ${APP_NAME} ${kind === "reset" ? "password reset" : "verification"} code is ${code}. It expires in 10 minutes.`;
+  const text = `Your ${APP_NAME} ${PURPOSE[kind]} code is ${code}. It expires in 10 minutes.`;
   return {
-    subject: `${code} is your ${APP_NAME} ${kind === "reset" ? "password reset" : "verification"} code`,
+    subject: `${code} is your ${APP_NAME} ${PURPOSE[kind]} code`,
     html,
     text,
   };

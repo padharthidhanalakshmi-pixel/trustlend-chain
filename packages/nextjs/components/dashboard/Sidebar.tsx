@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Skull,
   SlidersHorizontal,
+  UserCog,
   Users,
 } from "lucide-react";
 
@@ -48,6 +49,7 @@ function navFor(role: Role): { title: string; items: Item[] }[] {
           { href: "/identity", label: "Identity & KYC", icon: Fingerprint },
           { href: "/documents", label: "Documents (IPFS)", icon: FolderLock },
           { href: "/policy", label: "Loan policy", icon: BookOpen },
+          { href: "/account", label: "Account & security", icon: UserCog },
         ],
       },
     ];

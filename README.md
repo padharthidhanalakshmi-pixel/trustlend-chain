@@ -125,7 +125,9 @@ Recreate them any time: `cd packages/nextjs && npx tsx --env-file=.env.local scr
    cd packages/nextjs && npx tsx --env-file=.env.local scripts/set-role.ts you@example.com admin
    ```
    After that, the admin grants roles from **Admin → Users**.
-3. Logging in with a password asks for a **captcha**, checked on the server. On the **Customer** tab it's a picture captcha ("tap every picture of a car", a 3×3 grid with random tilt, colour and noise); on the **Staff** tab it's five distorted digits, followed by the Microsoft Authenticator code. Using the wrong tab for an account is refused. **Continue with Google** stays locked until the captcha is solved; the solved captcha becomes a 10-minute httpOnly ticket, and the Google callback refuses any sign-in without it, so a bot with its own Google account can't skip the check.
+3. Logging in with a password asks for a **captcha**, checked on the server. On the **Customer** tab it's a picture captcha ("tap every picture of a car", a 3×3 grid with random tilt, colour and noise); on the **Staff** tab it's five distorted digits, followed by the Microsoft Authenticator code. Using the wrong tab for an account is refused.
+
+**Forgot / change payment PIN** (customer → *Account & security*, or *Forgot PIN?* on the payment screen) takes four checks in order: the picture captcha → upload the PAN card (demo) PDF, which must be byte-identical to the issued card → a 6-digit email code (shown on screen for `@trustlend.demo` accounts, which can't receive mail) → the new PIN twice plus typing `CONFIRM`. Each step unlocks the next with a short-lived signed ticket; trivial PINs are refused, and the change is logged, notified and emailed. **Continue with Google** stays locked until the captcha is solved; the solved captcha becomes a 10-minute httpOnly ticket, and the Google callback refuses any sign-in without it, so a bot with its own Google account can't skip the check.
 
 ## Run locally
 

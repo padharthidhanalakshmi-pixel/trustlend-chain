@@ -345,6 +345,9 @@ export default function PaySheet({
             <button className="btn-main w-full !py-3.5" disabled={pin.length !== 4} onClick={submit}>
               Pay {inr(amount)}
             </button>
+            <a href="/account" className="block text-sm font-semibold text-ocean hover:underline">
+              Forgot PIN?
+            </a>
           </div>
         )}
 

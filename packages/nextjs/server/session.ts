@@ -17,6 +17,7 @@ const PROTECTED = [
   "/policy",
   "/documents",
   "/calculator",
+  "/account",
 ];
 const AUTH_PAGES = ["/login", "/signup", "/forgot-password"];
 

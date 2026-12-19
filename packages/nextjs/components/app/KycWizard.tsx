@@ -464,7 +464,7 @@ function CardLinks({ note, onResend, tampered }: { note: string | null; onResend
 }
 
 /** Reveals checks one by one, so each step of the verification is visible. */
-function AnimatedChecks({ checks }: { checks: LockerCheck[] }) {
+export function AnimatedChecks({ checks }: { checks: LockerCheck[] }) {
   const [shown, setShown] = useState(0);
   useEffect(() => {
     setShown(0);
